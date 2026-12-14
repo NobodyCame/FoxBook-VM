@@ -39,20 +39,39 @@ public final class QemuProcessBackend implements VmBackend {
         qmpPort = availableLoopbackPort();
         spicePort = availableSpicePort();
         while (spicePort == qmpPort) spicePort = availableSpicePort();
-        List<String> command = buildCommand();
         try {
-            process = new ProcessBuilder(command)
-                    .directory(config.workingDirectory().toFile())
-                    .redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.appendTo(
-                            config.workingDirectory().resolve("qemu.log").toFile()))
-                    .start();
+            process = launch(buildCommand("whpx"));
+            if (process.waitFor(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                int exit = process.exitValue();
+                process = null;
+                Files.writeString(config.workingDirectory().resolve("qemu.log"),
+                        System.lineSeparator() + "WHPX startup failed (exit " + exit + "); retrying with software TCG." + System.lineSeparator(),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                process = launch(buildCommand("tcg,thread=multi"));
+                if (process.waitFor(2500, java.util.concurrent.TimeUnit.MILLISECONDS))
+                    throw new VmException("QEMU exited during WHPX and TCG startup; see " + config.workingDirectory().resolve("qemu.log"));
+            }
         } catch (IOException e) {
             throw new VmException("Could not start QEMU: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new VmException("Interrupted while starting QEMU", e);
         }
     }
 
+    private Process launch(List<String> command) throws IOException {
+        return new ProcessBuilder(command).directory(config.workingDirectory().toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(config.workingDirectory().resolve("qemu.log").toFile()))
+                .start();
+    }
+
     public synchronized int spicePort() { return spicePort; }
+    public synchronized boolean hasExited() { return process == null || !process.isAlive(); }
+    public synchronized String exitDiagnostic() {
+        try { return Files.readString(config.workingDirectory().resolve("qemu.log")); }
+        catch (IOException ignored) { return "qemu.log is unavailable"; }
+    }
     public boolean isPaused() { return paused; }
 
     private void validateFiles() throws VmException {
@@ -70,14 +89,16 @@ public final class QemuProcessBackend implements VmBackend {
     }
 
     /** Exposed for review/diagnostics; each option is a separate process argument. */
-    public List<String> buildCommand() {
+    public List<String> buildCommand() { return buildCommand("whpx"); }
+
+    private List<String> buildCommand(String accelerator) {
         List<String> args = new ArrayList<>();
         args.add(config.executable().toAbsolutePath().toString());
         args.addAll(List.of("-name", "FoxBook VM", "-machine", "q35",
                 "-L", config.firmwareCode() == null
                         ? config.executable().getParent().resolve("..\share").normalize().toString()
                         : config.firmwareCode().getParent().toString(),
-                "-accel", "whpx", "-cpu", "qemu64,-tsc-deadline", "-smp", Integer.toString(config.vcpus()),
+                "-accel", accelerator, "-cpu", "qemu64,-tsc-deadline", "-smp", Integer.toString(config.vcpus()),
                 "-m", Integer.toString(config.memoryMiB()), "-display", "none",
                 "-serial", "file:qemu-serial.log", "-monitor", "none",
                 // QXL is the guest adapter intended for SPICE. The client scales

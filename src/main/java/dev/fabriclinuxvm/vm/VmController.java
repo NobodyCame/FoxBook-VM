@@ -63,6 +63,7 @@ public final class VmController {
         if (minecraftWindow == 0) throw new VmBackend.VmException("Could not get the Minecraft Windows window handle");
         SpiceEmbeddedViewer viewer = new SpiceEmbeddedViewer(dataDirectory, backend.spicePort(), minecraftWindow);
         QemuProcessBackend activeBackend = backend;
+        viewer.setQemuAliveProbe(activeBackend::isRunning);
         viewer.setGuestStateProbe(() -> {
             if (!activeBackend.isRunning()) return true;
             try { return activeBackend.isGuestShuttingDown(); }

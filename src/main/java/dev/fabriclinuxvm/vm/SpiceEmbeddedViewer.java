@@ -69,6 +69,7 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     private volatile HotkeyCallbacks hotkeyCallbacks;
     private volatile GuestStoppedCallback guestStoppedCallback;
     private volatile GuestStateProbe guestStateProbe;
+    private volatile java.util.function.BooleanSupplier qemuAliveProbe;
     private volatile Thread hotkeyThread;
     private volatile Thread hotkeyPollThread;
     private volatile int hotkeyThreadId;
@@ -117,6 +118,8 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     public void setGuestStateProbe(GuestStateProbe probe) {
         guestStateProbe = probe;
     }
+
+    public void setQemuAliveProbe(java.util.function.BooleanSupplier probe) { qemuAliveProbe = probe; }
 
     private void startHotkeyWatcher() {
         Thread watcher = new Thread(this::runHotkeyLoop, "FoxBook VM global close hotkey");
@@ -230,7 +233,7 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
                 return;
             }
             status = "Starting native SPICE display…";
-            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+            long until = System.nanoTime() + TimeUnit.MINUTES.toNanos(3);
             while (!closed.get() && launched.isAlive() && System.nanoTime() < until) {
                 long hwnd = findWindow(launched.pid());
                 if (hwnd != 0) {
@@ -423,7 +426,12 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     }
 
     private boolean waitForServer() throws InterruptedException {
-        for (int attempt = 0; attempt < 120 && !closed.get(); attempt++) {
+        for (int attempt = 0; attempt < 720 && !closed.get(); attempt++) {
+            java.util.function.BooleanSupplier aliveProbe = qemuAliveProbe;
+            if (aliveProbe != null && !aliveProbe.getAsBoolean()) {
+                status = "QEMU завершился до запуска SPICE. Проверьте fabric-linux-vm/qemu.log";
+                return false;
+            }
             try (Socket socket = new Socket()) {
                 socket.connect(new InetSocketAddress("127.0.0.1", port), 250);
                 return true;
@@ -431,7 +439,7 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
                 Thread.sleep(250);
             }
         }
-        if (!closed.get()) status = "QEMU SPICE server did not start";
+        if (!closed.get()) status = "QEMU SPICE не открыл порт за 3 минуты. Проверьте fabric-linux-vm/qemu.log";
         return false;
     }
 
