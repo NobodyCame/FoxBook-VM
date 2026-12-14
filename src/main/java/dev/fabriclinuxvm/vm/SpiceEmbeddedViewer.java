@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class SpiceEmbeddedViewer implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger("FoxBook VM");
     private static final int GWL_STYLE = -16;
+    private static final int GWL_EXSTYLE = -20;
     private static final int GWLP_HWNDPARENT = -8;
     private static final long WS_POPUP = 0x80000000L;
     private static final long WS_CAPTION = 0x00C00000L;
@@ -33,6 +34,8 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     private static final long WS_SYSMENU = 0x00080000L;
     private static final long WS_MINIMIZEBOX = 0x00020000L;
     private static final long WS_MAXIMIZEBOX = 0x00010000L;
+    private static final long WS_EX_TOOLWINDOW = 0x00000080L;
+    private static final long WS_EX_APPWINDOW = 0x00040000L;
     private static final int SWP_FRAMECHANGED = 0x0020;
     private static final int SWP_SHOWWINDOW = 0x0040;
     private static final int SWP_NOACTIVATE = 0x0010;
@@ -40,6 +43,7 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     private static final int SWP_NOMOVE = 0x0002;
     private static final int SWP_HIDEWINDOW = 0x0080;
     private static final int SW_HIDE = 0;
+    private static final int SW_RESTORE = 9;
     private static final int VK_CONTROL = 0x11;
     private static final int VK_MENU = 0x12;
     private static final int VK_Q = 0x51;
@@ -460,10 +464,16 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
     private void embed(long hwndValue) {
         Pointer hwnd = new Pointer(hwndValue);
         Pointer parent = new Pointer(parentHandle);
+        // Kiosk hides GTK chrome; immediately restore its monitor-wide window
+        // state so the viewport manager can size it to Minecraft instead.
+        User32.INSTANCE.ShowWindow(hwnd, SW_RESTORE);
         long style = User32.INSTANCE.GetWindowLongPtrW(hwnd, GWL_STYLE);
         style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
         style = (style | WS_POPUP) & ~0x10000000L;
         User32.INSTANCE.SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+        long exStyle = User32.INSTANCE.GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        exStyle = (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+        User32.INSTANCE.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
         // Keep GTK's own top-level window. Reparenting it as a child of the
         // SDL/OpenGL game window let Minecraft's frame presentation cover it
         // and GTK only repainted after input. An owned popup stays compositor-
