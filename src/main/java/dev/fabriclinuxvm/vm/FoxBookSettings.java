@@ -22,6 +22,7 @@ public final class FoxBookSettings {
     private boolean autoStartFromNotebook = true;
     private int shutdownWaitSeconds = 60;
     private String selectedIso = "";
+    private String diskDirectory = "";
 
     private FoxBookSettings(Path file) {
         this.file = file;
@@ -41,6 +42,7 @@ public final class FoxBookSettings {
             settings.autoStartFromNotebook = Boolean.parseBoolean(values.getProperty("autoStartFromNotebook", "true"));
             settings.shutdownWaitSeconds = clamp(parseInt(values, "shutdownWaitSeconds", settings.shutdownWaitSeconds), 15, 180);
             settings.selectedIso = values.getProperty("selectedIso", "").trim();
+            settings.diskDirectory = values.getProperty("diskDirectory", "").trim();
             try {
                 settings.closeAction = CloseAction.valueOf(values.getProperty("closeAction", "SLEEP"));
             } catch (IllegalArgumentException ignored) {
@@ -63,6 +65,7 @@ public final class FoxBookSettings {
         values.setProperty("autoStartFromNotebook", Boolean.toString(autoStartFromNotebook));
         values.setProperty("shutdownWaitSeconds", Integer.toString(shutdownWaitSeconds));
         values.setProperty("selectedIso", selectedIso);
+        values.setProperty("diskDirectory", diskDirectory);
 
         Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         try (OutputStream output = Files.newOutputStream(temporary)) {
@@ -83,6 +86,7 @@ public final class FoxBookSettings {
     public boolean autoStartFromNotebook() { return autoStartFromNotebook; }
     public int shutdownWaitSeconds() { return shutdownWaitSeconds; }
     public String selectedIso() { return selectedIso; }
+    public String diskDirectory() { return diskDirectory; }
 
     public void setDiskGiB(int value) { diskGiB = clamp(value, 8, 256); }
     public void setMemoryMiB(int value) { memoryMiB = clamp(value, 1024, 8192); }
@@ -92,6 +96,7 @@ public final class FoxBookSettings {
     public void setAutoStartFromNotebook(boolean value) { autoStartFromNotebook = value; }
     public void setShutdownWaitSeconds(int value) { shutdownWaitSeconds = clamp(value, 15, 180); }
     public void setSelectedIso(String value) { selectedIso = value == null ? "" : value.trim(); }
+    public void setDiskDirectory(String value) { diskDirectory = value == null ? "" : value.trim(); }
 
     private static int parseInt(Properties values, String name, int fallback) {
         try { return Integer.parseInt(values.getProperty(name, Integer.toString(fallback))); }

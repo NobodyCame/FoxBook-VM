@@ -30,8 +30,14 @@ public final class VmController {
         return settings;
     }
     public synchronized Path diskPath() {
-        return dataDirectory == null ? Path.of("fabric-linux-vm", "arch-linux.qcow2")
-                : dataDirectory.resolve("arch-linux.qcow2");
+        String custom = settings().diskDirectory();
+        if (!custom.isBlank()) return Path.of(custom).toAbsolutePath().normalize().resolve("arch-linux.qcow2");
+        return dataDirectory == null ? Path.of("fabric-linux-vm", "arch-linux.qcow2") : dataDirectory.resolve("arch-linux.qcow2");
+    }
+    public synchronized Path diskDirectory() { return diskPath().getParent(); }
+    public synchronized void setDiskDirectory(Path directory) throws IOException {
+        settings().setDiskDirectory(directory.toAbsolutePath().normalize().toString());
+        settings().save();
     }
     public boolean diskExists() { return Files.isRegularFile(diskPath()); }
     public Path selectedIso() {
