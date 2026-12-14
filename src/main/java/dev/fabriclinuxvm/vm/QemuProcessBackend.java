@@ -104,7 +104,7 @@ public final class QemuProcessBackend implements VmBackend {
         args.addAll(List.of("-name", "FoxBook VM", "-machine", "q35",
                 "-L", config.firmwareCode() == null
                         ? config.executable().getParent().resolve("..\share").normalize().toString()
-                        : config.firmwareCode().getParent().toString(),
+                        : qemuDirectoryPath(config.firmwareCode().getParent()),
                 "-accel", accelerator, "-cpu", "qemu64,-tsc-deadline", "-smp", Integer.toString(config.vcpus()),
                 "-m", Integer.toString(config.memoryMiB()), "-display", "none",
                 "-serial", "file:qemu-serial.log", "-monitor", "none",
@@ -178,6 +178,42 @@ public final class QemuProcessBackend implements VmBackend {
     private interface Kernel32 extends StdCallLibrary {
         Kernel32 INSTANCE = Native.load("kernel32", Kernel32.class, W32APIOptions.UNICODE_OPTIONS);
         int GetShortPathName(String longPath, char[] shortPath, int bufferLength);
+    }
+
+    /** QEMU opens ROM files relative to -L; hard-link the small share tree under an ASCII path. */
+    private static String qemuDirectoryPath(Path path) {
+        String absolute = path.toAbsolutePath().toString();
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return absolute;
+        try {
+            Path original = path.toAbsolutePath().normalize();
+            Path root = original.getRoot();
+            if (root == null || !Files.isDirectory(original)) return absolute;
+            String key = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(original.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).substring(0, 20);
+            Path alias = root.resolve("FoxBookVM").resolve("qemu-share").resolve(key);
+            Files.createDirectories(alias);
+            try (var entries = Files.walk(original)) {
+                for (Path item : entries.toList()) {
+                    Path relative = original.relativize(item);
+                    if (relative.toString().isEmpty()) continue;
+                    Path target = alias.resolve(relative);
+                    if (Files.isDirectory(item)) Files.createDirectories(target);
+                    else if (Files.isRegularFile(item)) {
+                        Files.createDirectories(target.getParent());
+                        if (!Files.exists(target)) Files.createLink(target, item);
+                        else if (!Files.isSameFile(target, item)) throw new IOException("QEMU ROM alias is occupied: " + target);
+                    }
+                }
+            }
+            return alias.toString();
+        } catch (Throwable ignored) {
+            try {
+                char[] buffer = new char[32768];
+                int length = Kernel32.INSTANCE.GetShortPathName(absolute, buffer, buffer.length);
+                if (length > 0 && length < buffer.length) return new String(buffer, 0, length);
+            } catch (Throwable ignoredAgain) { }
+            return absolute;
+        }
     }
 
     private static int availableLoopbackPort() throws VmException {
