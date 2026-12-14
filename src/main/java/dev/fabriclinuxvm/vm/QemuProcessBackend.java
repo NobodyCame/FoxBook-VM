@@ -147,10 +147,31 @@ public final class QemuProcessBackend implements VmBackend {
         String absolute = path.toAbsolutePath().toString();
         if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return absolute;
         try {
+            Path original = path.toAbsolutePath().normalize();
+            Path root = original.getRoot();
+            if (root != null && Files.isRegularFile(original)) {
+                String key = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(original.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).substring(0, 20);
+                Path aliases = root.resolve("FoxBookVM").resolve("qemu-paths");
+                Files.createDirectories(aliases);
+                Path alias = aliases.resolve(key + original.getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_").replaceAll("^.*(?=\\.)", ""));
+                if (Files.exists(alias)) {
+                    if (Files.isSameFile(original, alias)) return alias.toString();
+                    throw new IOException("QEMU ASCII alias is occupied: " + alias);
+                }
+                Files.createLink(alias, original);
+                return alias.toString();
+            }
             char[] buffer = new char[32768];
             int length = Kernel32.INSTANCE.GetShortPathName(absolute, buffer, buffer.length);
             if (length > 0 && length < buffer.length) return new String(buffer, 0, length);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+            try {
+                char[] buffer = new char[32768];
+                int length = Kernel32.INSTANCE.GetShortPathName(absolute, buffer, buffer.length);
+                if (length > 0 && length < buffer.length) return new String(buffer, 0, length);
+            } catch (Throwable ignoredAgain) { }
+        }
         return absolute;
     }
 
