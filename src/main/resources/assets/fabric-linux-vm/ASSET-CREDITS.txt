@@ -1,0 +1,10 @@
+Laptop model and textures
+-------------------------
+Source pack: KSEPSP-9-5-1-mc26.3-fixed.zip
+Original creators identified by that pack: FInch_94 and Not_A_Whale.
+Included files: laptop.json, laptop_left_hand.json, laptop.png, laptop_e.png.
+The model texture namespace was adapted to fabric-linux-vm; the laptop geometry
+and texture artwork remain the creators' property. The project maintainer
+confirmed permission to include these selected assets in FoxBook VM.
+No rights to the rest of KSEPSP are claimed or bundled here. These assets are
+not relicensed under the mod's GPL license.

@@ -1,0 +1,50 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base { archivesName = project.archives_base_name }
+def buildOutputPath = System.getenv('FABRIC_LINUX_VM_BUILD_DIR')
+if (buildOutputPath) {
+    layout.buildDirectory = file(buildOutputPath)
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+configurations { shaded }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation 'net.java.dev.jna:jna:5.17.0'
+    shaded 'net.java.dev.jna:jna:5.17.0'
+}
+
+tasks.named('jar') {
+    from({ configurations.shaded.collect { zipTree(it) } }) {
+        exclude 'META-INF/**'
+        exclude 'com/sun/jna/**/jnidispatch.dll'
+        exclude 'com/sun/jna/**/libjnidispatch.*'
+    }
+    from({ configurations.shaded.collect { zipTree(it) } }) {
+        include 'com/sun/jna/win32-x86-64/jnidispatch.dll'
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand(version: project.version) }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25 }

@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+def projectCachePath = System.getenv('FABRIC_LINUX_VM_PROJECT_CACHE_DIR')
+if (projectCachePath) {
+    def buildCacheDir = new File(projectCachePath)
+    buildCacheDir.mkdirs()
+    gradle.startParameter.projectCacheDir = buildCacheDir.canonicalFile
+}
+
+rootProject.name = 'fabric-linux-vm'

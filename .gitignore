@@ -1,0 +1,15 @@
+.gradle/
+build/
+work/
+run/
+*.log
+*.qcow2
+*.iso
+*.raw
+*.vdi
+*.vhdx
+*.nvram
+hs_err_pid*
+replay_pid*
+/AGENTS.md
+/libs/*.jar
