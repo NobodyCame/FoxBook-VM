@@ -16,6 +16,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.sun.jna.Native;
+import com.sun.jna.win32.StdCallLibrary;
+import com.sun.jna.win32.W32APIOptions;
 
 /** Starts and supervises QEMU with its SPICE display exposed only on loopback. */
 public final class QemuProcessBackend implements VmBackend {
@@ -116,11 +119,11 @@ public final class QemuProcessBackend implements VmBackend {
                 "-audiodev", "dsound,id=vm-audio,latency=5000",
                 "-device", "ich9-intel-hda",
                 "-device", "hda-output,audiodev=vm-audio",
-                "-drive", "file=" + config.diskImage().toAbsolutePath() + ",if=none,id=osdisk,format=qcow2",
+                "-drive", "file=" + qemuPath(config.diskImage()) + ",if=none,id=osdisk,format=qcow2",
                 "-device", "virtio-blk-pci,drive=osdisk,bootindex=1"));
         args.addAll(List.of("-device", "virtio-rng-pci"));
         if (config.installerIso() != null) {
-            args.addAll(List.of("-drive", "file=" + config.installerIso().toAbsolutePath()
+            args.addAll(List.of("-drive", "file=" + qemuPath(config.installerIso())
                             + ",media=cdrom,readonly=on,format=raw,if=none,id=installiso",
                     "-device", "ide-cd,drive=installiso,bootindex=0"));
         }
@@ -132,11 +135,28 @@ public final class QemuProcessBackend implements VmBackend {
         if (spicePort > 0) args.addAll(List.of("-spice", "addr=127.0.0.1,port=" + spicePort + ",disable-ticketing=on"));
         if (config.firmwareCode() != null) {
             args.addAll(List.of("-drive", "if=pflash,format=raw,unit=0,readonly=on,file="
-                            + config.firmwareCode().toAbsolutePath(),
+                            + qemuPath(config.firmwareCode()),
                     "-drive", "if=pflash,format=raw,unit=1,file="
-                            + config.firmwareVars().toAbsolutePath()));
+                            + qemuPath(config.firmwareVars())));
         }
         return List.copyOf(args);
+    }
+
+    /** Prefer the Windows 8.3 alias: some packaged QEMU/GLib builds mishandle UTF-8 paths. */
+    private static String qemuPath(Path path) {
+        String absolute = path.toAbsolutePath().toString();
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return absolute;
+        try {
+            char[] buffer = new char[32768];
+            int length = Kernel32.INSTANCE.GetShortPathName(absolute, buffer, buffer.length);
+            if (length > 0 && length < buffer.length) return new String(buffer, 0, length);
+        } catch (Throwable ignored) { }
+        return absolute;
+    }
+
+    private interface Kernel32 extends StdCallLibrary {
+        Kernel32 INSTANCE = Native.load("kernel32", Kernel32.class, W32APIOptions.UNICODE_OPTIONS);
+        int GetShortPathName(String longPath, char[] shortPath, int bufferLength);
     }
 
     private static int availableLoopbackPort() throws VmException {

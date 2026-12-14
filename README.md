@@ -43,6 +43,8 @@ The bundled runtime contains Windows x64 QEMU, `qemu-img`, the required firmware
 
 FoxBook tries WHPX first. If QEMU cannot start with it, the mod falls back to software TCG and shows a warning; TCG is much slower. To enable acceleration, open **Turn Windows features on or off** (`optionalfeatures.exe`), enable **Windows Hypervisor Platform**, apply the change and restart Windows. Hardware virtualization (AMD-V/SVM or Intel VT-x) must also be enabled in UEFI/BIOS. On Windows Home, this Windows feature can be enabled without installing the Hyper-V Manager. If WHPX still fails, inspect `fabric-linux-vm/qemu.log` in the Minecraft instance directory.
 
+For QEMU file arguments, FoxBook uses the Windows 8.3 short path when available. This avoids Unicode/space path handling problems in some packaged QEMU builds; if short names are disabled on the drive, the regular absolute path is used.
+
 ## Building
 
 Gradle 9.6.0 and Java 25 are used. You can build with a local Gradle 9.6 installation. Set `FABRIC_LINUX_VM_PROJECT_CACHE_DIR` to move the Gradle project cache and `FABRIC_LINUX_VM_BUILD_DIR` to move build output to another drive.
