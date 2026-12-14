@@ -24,6 +24,7 @@ public final class QemuProcessBackend implements VmBackend {
     private int qmpPort = -1;
     private int spicePort = -1;
     private volatile boolean paused;
+    private volatile String accelerator = "whpx";
 
     public QemuProcessBackend(QemuConfig config) {
         this.config = config;
@@ -41,6 +42,7 @@ public final class QemuProcessBackend implements VmBackend {
         while (spicePort == qmpPort) spicePort = availableSpicePort();
         try {
             process = launch(buildCommand("whpx"));
+            accelerator = "whpx";
             if (process.waitFor(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                 int exit = process.exitValue();
                 process = null;
@@ -48,6 +50,7 @@ public final class QemuProcessBackend implements VmBackend {
                         System.lineSeparator() + "WHPX startup failed (exit " + exit + "); retrying with software TCG." + System.lineSeparator(),
                         java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
                 process = launch(buildCommand("tcg,thread=multi"));
+                accelerator = "tcg";
                 if (process.waitFor(2500, java.util.concurrent.TimeUnit.MILLISECONDS))
                     throw new VmException("QEMU exited during WHPX and TCG startup; see " + config.workingDirectory().resolve("qemu.log"));
             }
@@ -67,6 +70,7 @@ public final class QemuProcessBackend implements VmBackend {
     }
 
     public synchronized int spicePort() { return spicePort; }
+    public String accelerator() { return accelerator; }
     public synchronized boolean hasExited() { return process == null || !process.isAlive(); }
     public synchronized String exitDiagnostic() {
         try { return Files.readString(config.workingDirectory().resolve("qemu.log")); }

@@ -39,6 +39,10 @@ There is no RTX GPU passthrough. Linux uses a virtual graphics adapter, so deskt
 
 The bundled runtime contains Windows x64 QEMU, `qemu-img`, the required firmware/resources and the minimal SPICE `remote-viewer` runtime. It is extracted under the Minecraft instance directory at first use. QEMU/SPICE ports listen on loopback only.
 
+### Enable WHPX acceleration on Windows
+
+FoxBook tries WHPX first. If QEMU cannot start with it, the mod falls back to software TCG and shows a warning; TCG is much slower. To enable acceleration, open **Turn Windows features on or off** (`optionalfeatures.exe`), enable **Windows Hypervisor Platform**, apply the change and restart Windows. Hardware virtualization (AMD-V/SVM or Intel VT-x) must also be enabled in UEFI/BIOS. On Windows Home, this Windows feature can be enabled without installing the Hyper-V Manager. If WHPX still fails, inspect `fabric-linux-vm/qemu.log` in the Minecraft instance directory.
+
 ## Building
 
 Gradle 9.6.0 and Java 25 are used. You can build with a local Gradle 9.6 installation. Set `FABRIC_LINUX_VM_PROJECT_CACHE_DIR` to move the Gradle project cache and `FABRIC_LINUX_VM_BUILD_DIR` to move build output to another drive.

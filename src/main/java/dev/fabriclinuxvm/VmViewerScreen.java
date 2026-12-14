@@ -85,6 +85,8 @@ final class VmViewerScreen extends Screen {
 
         String hint = error != null ? error
                 : viewer == null ? "SPICE display unavailable"
+                : controller.usingSoftwareEmulation()
+                    ? "ВНИМАНИЕ: WHPX выключен — используется медленный TCG. Включите Windows Hypervisor Platform для ускорения."
                 : viewer.status().startsWith("SPICE connected")
                     ? "F10/Esc work when Minecraft has focus  ·  Ctrl+Alt+Q closes laptop from either window"
                     : viewer.status();

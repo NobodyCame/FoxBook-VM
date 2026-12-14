@@ -49,6 +49,7 @@ public final class VmController {
         saveSettingsQuietly();
     }
     public String lifecycleStatus() { return lifecycleStatus; }
+    public synchronized boolean usingSoftwareEmulation() { return backend != null && "tcg".equals(backend.accelerator()); }
     public synchronized boolean isVmRunning() { return backend != null && backend.isRunning(); }
     public synchronized boolean isVmPaused() { return backend != null && backend.isRunning() && backend.isPaused(); }
 
@@ -124,7 +125,9 @@ public final class VmController {
                 current.memoryMiB(), current.vcpus(), 1280, 800, true, true);
         backend = new QemuProcessBackend(qemuConfig);
         backend.start(new VmBackend.VmConfig(disk, current.memoryMiB(), current.vcpus(), 1280, 800));
-        lifecycleStatus = "Installer started";
+        lifecycleStatus = backend.accelerator().equals("tcg")
+                ? "WHPX выключен или недоступен; VM работает в медленном программном режиме TCG"
+                : "Installer started";
     }
 
     public synchronized void startInstalledSystem(int memoryMiB, int vcpus) throws VmBackend.VmException {
@@ -144,7 +147,9 @@ public final class VmController {
                 firmware[0], firmware[1], dataDirectory, settings().memoryMiB(), settings().vcpus(),
                 1280, 800, true, false));
         backend.start(new VmBackend.VmConfig(disk, settings().memoryMiB(), settings().vcpus(), 1280, 800));
-        lifecycleStatus = "Linux started from the VM disk";
+        lifecycleStatus = backend.accelerator().equals("tcg")
+                ? "WHPX выключен или недоступен; VM работает в медленном программном режиме TCG"
+                : "Linux started from the VM disk";
     }
 
     /** Starts a stopped VM, or resumes a paused VM, when the notebook is used. */

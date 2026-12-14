@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "FoxBook VM",
   "description": "Open a persistent Linux laptop inside Minecraft using QEMU and SPICE.",
-  "authors": ["Fabric Linux VM contributors"],
+  "authors": ["YukiiNoTenshi"],
   "license": "GPL-2.0-only",
   "environment": "client",
   "entrypoints": { "client": ["dev.fabriclinuxvm.FabricLinuxVmClient"] },
