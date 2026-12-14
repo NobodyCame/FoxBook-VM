@@ -111,7 +111,7 @@ public final class QemuProcessBackend implements VmBackend {
                 // QXL is the guest adapter intended for SPICE. The client scales
                 // the guest framebuffer into the Minecraft viewport.
                 "-device", "qxl-vga,xres=" + config.displayWidth() + ",yres=" + config.displayHeight()
-                        + ",vgamem_mb=64", "-device", "qemu-xhci",
+                        + ",vgamem_mb=64,max_outputs=1", "-device", "qemu-xhci",
                 "-device", "usb-tablet", "-netdev", "user,id=net0",
                 "-device", "virtio-net-pci,netdev=net0",
                 // Play guest audio directly through the Windows host backend.
