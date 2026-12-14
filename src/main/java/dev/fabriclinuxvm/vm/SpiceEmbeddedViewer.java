@@ -212,7 +212,7 @@ public final class SpiceEmbeddedViewer implements AutoCloseable {
                     // Kiosk hides GTK's titlebar/toolbar and scales the guest
                     // image to the host window. Win32 then embeds that window
                     // as an owned popup inside the Minecraft viewport.
-                    "--zoom=100", "spice://127.0.0.1:" + port);
+                    "--zoom=100", "--kiosk", "spice://127.0.0.1:" + port);
             builder.directory(runtime.bin().toFile()).redirectErrorStream(true)
                     .redirectOutput(ProcessBuilder.Redirect.appendTo(viewerLog.toFile()));
             Map<String, String> env = builder.environment();
