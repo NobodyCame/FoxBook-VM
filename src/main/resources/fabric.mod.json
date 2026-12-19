@@ -9,8 +9,8 @@
   "environment": "client",
   "entrypoints": { "client": ["dev.fabriclinuxvm.FabricLinuxVmClient"] },
   "depends": {
-    "fabricloader": ">=0.19.5",
-    "fabric-api": ">=0.169.4+26.3",
+    "fabricloader": ">=${loaderVersion}",
+    "fabric-api": ">=${apiVersion}",
     "minecraft": "26.3",
     "java": ">=25"
   }

@@ -34,12 +34,38 @@ tasks.named('jar') {
     }
     from({ configurations.shaded.collect { zipTree(it) } }) {
         include 'com/sun/jna/win32-x86-64/jnidispatch.dll'
+        include 'com/sun/jna/linux-x86-64/libjnidispatch.so'
+    }
+}
+
+def spiceBridgeJar = tasks.register('spiceBridgeJar', Jar) {
+    archiveFileName = "foxbook-spice-bridge-${project.version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('native-bridge')
+    from(tasks.named('compileJava', JavaCompile).flatMap { it.destinationDirectory }) {
+        include 'dev/fabriclinuxvm/bridge/**'
+        include 'dev/fabriclinuxvm/platform/**'
+    }
+    from({ configurations.shaded.collect { zipTree(it) } }) {
+        exclude 'META-INF/versions/**', 'META-INF/MANIFEST.MF'
+        exclude 'com/sun/jna/**/libjnidispatch.*'
+        exclude 'com/sun/jna/**/jnidispatch.dll'
+    }
+    from({ configurations.shaded.collect { zipTree(it) } }) {
+        include 'com/sun/jna/win32-x86-64/jnidispatch.dll'
+        include 'com/sun/jna/linux-x86-64/libjnidispatch.so'
     }
 }
 
 processResources {
     inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') { expand(version: project.version) }
+    inputs.property 'loaderVersion', project.loader_version
+    inputs.property 'apiVersion', project.fabric_api_version
+    filesMatching('fabric.mod.json') {
+        expand(version: project.version, loaderVersion: project.loader_version, apiVersion: project.fabric_api_version)
+    }
+    from(spiceBridgeJar) { into 'assets/fabric-linux-vm/spice' }
+    filesMatching('assets/fabric-linux-vm/spice/bridge-version.txt') { expand(version: project.version) }
+    exclude 'assets/fabric-linux-vm/spice/bin/remote-viewer.exe'
 }
 
 java {

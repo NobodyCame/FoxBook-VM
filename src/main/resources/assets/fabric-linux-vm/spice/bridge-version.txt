@@ -1,0 +1,1 @@
+foxbook-spice-bridge-${version}.jar

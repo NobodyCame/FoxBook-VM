@@ -14,7 +14,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,19 +99,15 @@ public final class DefaultDiskDownload implements Runnable {
             Path disk = extractDisk(zip, staging);
             checkCancelled();
 
-            Path finalDisk = destination.resolve("arch-linux.qcow2");
+            Path finalDisk = destination.resolve(VmDisks.READY_IMAGE);
             if (Files.exists(finalDisk)) {
                 throw new IOException(
-                    "В этой папке уже есть arch-linux.qcow2; существующий диск оставлен без изменений."
+                    "В этой папке уже есть " + finalDisk.getFileName()
                 );
             }
 
             checkCancelled();
-            try {
-                Files.move(disk, finalDisk, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                Files.move(disk, finalDisk);
-            }
+            Files.move(disk, finalDisk);
 
             deleteTree(staging);
             Files.deleteIfExists(zip);

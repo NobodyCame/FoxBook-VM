@@ -42,7 +42,7 @@ public final class FabricLinuxVmClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean down = openControls.isDown();
-            if (down && !wasDown) openControls(client);
+            if (down && !wasDown && !(client.gui.screen() instanceof VmViewerScreen)) openControls(client);
             wasDown = down;
         });
         LOGGER.info("FoxBook VM loaded. F10 opens VM controls; right-click a named iron-ingot laptop to open Linux.");
@@ -69,7 +69,11 @@ public final class FabricLinuxVmClient implements ClientModInitializer {
         Component customName = stack.get(DataComponents.CUSTOM_NAME);
         if (customName == null || !isLaptopName(customName.getString())) return InteractionResult.PASS;
 
-        client.execute(() -> openNotebook(client));
+        boolean settingsShortcut = player.isShiftKeyDown();
+        client.execute(() -> {
+            if (settingsShortcut) openControls(client);
+            else openNotebook(client);
+        });
         return InteractionResult.SUCCESS;
     }
 
@@ -81,14 +85,8 @@ public final class FabricLinuxVmClient implements ClientModInitializer {
     private void openControls(Minecraft client) {
         try {
             vm.configure(client.gameDirectory.toPath());
-            // F10 is intentionally handled only while Minecraft owns focus.
-            // If its native display is open, close it before showing controls.
-            if (vm.displayViewer() != null) {
-                vm.closeDisplayViewer();
-            }
-            // F10 always means settings. The named laptop item opens/resumes
-            // the VM display, so starting a guest never redirects F10 to it.
-            client.setScreenAndShow(new VmSetupScreen(vm));
+            // The laptop screen handles its own keyboard capture and controls.
+            client.setScreenAndShow(VmSetupScreen.entry(vm));
         } catch (Throwable error) {
             LOGGER.error("Could not open FoxBook VM controls", error);
         }
@@ -97,8 +95,8 @@ public final class FabricLinuxVmClient implements ClientModInitializer {
     private void openNotebook(Minecraft client) {
         try {
             vm.configure(client.gameDirectory.toPath());
-            if (!vm.diskExists() || !vm.settings().autoStartFromNotebook()) {
-                client.setScreenAndShow(new VmSetupScreen(vm));
+            if (vm.settings().uiMode() == null || !vm.settings().autoStartFromNotebook() || (!vm.isVmRunning() && !vm.diskExists())) {
+                client.setScreenAndShow(VmSetupScreen.entry(vm));
                 return;
             }
             client.setScreenAndShow(new VmLaunchScreen(vm));

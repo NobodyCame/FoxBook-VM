@@ -1,8 +1,8 @@
 # Corresponding source and notices
 
-This source package contains the mod source and third-party notices. The SPICE client binaries in the mod JAR come from the virt-viewer 11.0 Windows x64 distribution. Its upstream source is available from the [virt-viewer project](https://gitlab.com/virt-viewer/virt-viewer); the Windows distribution is linked from [virt-manager.org/download](https://virt-manager.org/download). The client is built from open-source GTK, spice-gtk, and related libraries; their runtime licenses are carried in the upstream distribution.
+This source package contains the mod source and third-party notices. The SPICE bridge lives in `src/main/java/dev/fabriclinuxvm/bridge`. It loads SpiceClientGLib and related libraries from the [virt-viewer 11.0 Windows x64 distribution](https://virt-manager.org/download). Upstream sources are available from the [SPICE GTK project](https://gitlab.com/spice/spice-gtk) and the [virt-viewer project](https://gitlab.com/virt-viewer/virt-viewer).
 
-The mod shades JNA 5.17.0 from Maven Central to call Windows window APIs for child-window hosting. JNA is dual-licensed under Apache-2.0 or LGPL-2.1-or-later; its source and license are available from the [JNA project](https://github.com/java-native-access/jna).
+The mod shades JNA 5.17.0 and its x86-64 loaders for Windows and Linux. The bridge calls SpiceClientGLib, and on Windows the mod also calls shared-memory and path APIs. On Linux it uses the host QEMU and SpiceClientGLib and shares frames through a memory-mapped file. JNA is dual-licensed under Apache-2.0 or LGPL-2.1-or-later. Its source and license are available from the [JNA project](https://github.com/java-native-access/jna).
 
 The distributable also includes Windows x64 QEMU 11.1.94, built from the upstream revision reported by `qemu-system-x86_64.exe --version`:
 

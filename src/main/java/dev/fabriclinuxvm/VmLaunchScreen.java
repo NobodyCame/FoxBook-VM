@@ -4,13 +4,14 @@ import dev.fabriclinuxvm.vm.VmBackend;
 import dev.fabriclinuxvm.vm.VmController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import static dev.fabriclinuxvm.FoxBookTheme.*;
 
 /** Small progress screen so QEMU extraction/startup never blocks a game tick. */
 final class VmLaunchScreen extends Screen {
@@ -26,11 +27,11 @@ final class VmLaunchScreen extends Screen {
     }
 
     @Override protected void init() {
-        addRenderableWidget(Button.builder(Component.literal("Открыть настройки"), button -> {
-                    closed.set(true);
-                    Minecraft.getInstance().setScreenAndShow(new VmSetupScreen(controller));
-                })
-                .bounds(width / 2 - 75, height / 2 + 34, 150, 20).build());
+        Action setup = addRenderableWidget(new Action(130, 20, "Открыть настройки", false, () -> {
+            closed.set(true);
+            Minecraft.getInstance().setScreenAndShow(VmSetupScreen.entry(controller));
+        }));
+        setup.setPosition(width / 2 - 65, height / 2 + 29);
 
         if (launchStarted) return;
         launchStarted = true;
@@ -54,17 +55,31 @@ final class VmLaunchScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
-        int panelWidth = Math.min(380, width - 24);
+        graphics.fillGradient(0, 0, width, height, 0xeb251b22, 0xf011101a);
+        int panelWidth = Math.min(350, width - 24);
         int left = (width - panelWidth) / 2;
-        int top = height / 2 - 50;
-        graphics.fill(left - 12, top - 12, left + panelWidth + 12, top + 92, 0xE8101420);
-        graphics.outline(left - 12, top - 12, panelWidth + 24, 104, 0xFF58677F);
-        graphics.centeredText(font, "FoxBook VM", width / 2, top + 2, 0xFFFFFFFF);
-        graphics.centeredText(font, error == null ? status : error, width / 2, top + 28,
-                error == null ? 0xFFB7C7E0 : 0xFFFF9B8B);
-        graphics.centeredText(font, "Esc — отменить открытие экрана", width / 2, top + 56, 0xFFABB6C7);
+        int top = height / 2 - 59;
+        tile(graphics, left, top, left + panelWidth, top + 117, PANEL);
+        graphics.fillGradient(left + 3, top + 1, left + panelWidth - 3, top + 37, 0xff462a30, PANEL);
+        fox(graphics, left + 10, top + 10, 2);
+        graphics.text(font, "FoxBook VM", left + 46, top + 12, TEXT);
+        graphics.text(font, fit(font, status, panelWidth - 57), left + 46, top + 25, error == null ? MUTED : ALERT);
+        if (error == null) {
+            int track = panelWidth - 24;
+            int start = (int) ((System.nanoTime() / 12_000_000L) % Math.max(1, track - 40));
+            int y = top + 57;
+            graphics.fill(left + 12, y, left + 12 + track, y + 3, BORDER);
+            graphics.fill(left + 12 + start, y, left + 12 + start + Math.min(track, 40), y + 3, ACCENT);
+            graphics.centeredText(font, "Esc — вернуться в игру", width / 2, top + 72, MUTED);
+        } else {
+            graphics.enableScissor(left + 11, top + 41, left + panelWidth - 11, top + 84);
+            graphics.textWithWordWrap(font, Component.literal(error), left + 12, top + 44, panelWidth - 24, ALERT);
+            graphics.disableScissor();
+        }
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
+
+    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float delta) {}
 
     @Override public boolean isPauseScreen() { return false; }
 

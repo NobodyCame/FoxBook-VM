@@ -98,7 +98,6 @@ libusbredirhost-1.dll
 libusbredirparser-1.dll
 libwinpthread-1.dll
 libxml2-2.dll
-remote-viewer.exe
 share/glib-2.0/schemas/gschema.dtd
 share/glib-2.0/schemas/gschema.dtd.duplicate1
 share/glib-2.0/schemas/gschemas.compiled
