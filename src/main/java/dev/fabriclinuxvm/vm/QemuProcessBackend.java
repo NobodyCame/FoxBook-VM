@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.platform.HostPlatform;
 
 import java.io.IOException;
@@ -61,20 +63,20 @@ public final class QemuProcessBackend implements VmBackend {
         try (FileChannel gate = FileChannel.open(config.workingDirectory().resolve("qemu-start.lock"),
                 StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
             try (var lock = gate.tryLock()) {
-                if (lock == null) throw new VmException("Другой экземпляр Minecraft уже запускает эту ВМ.");
+                if (lock == null) throw new VmException(tr("Другой экземпляр Minecraft уже запускает эту ВМ."));
                 if (recover(config.workingDirectory()) != null)
-                    throw new VmException("Эта ВМ уже работает. Открой ноутбук ещё раз для подключения.");
+                    throw new VmException(tr("Эта ВМ уже работает. Открой ноутбук ещё раз для подключения."));
                 startLocked(requested);
             }
         } catch (IOException | java.nio.channels.OverlappingFileLockException error) {
-            throw new VmException("Не удалось получить доступ к запуску QEMU: " + error.getMessage(), error);
+            throw new VmException(tr("Не удалось получить доступ к запуску QEMU: ") + error.getMessage(), error);
         }
     }
 
     private void startLocked(VmConfig requested) throws VmException {
         if (isRunning()) throw new VmException("QEMU is already running");
         validateFiles();
-        if (host == HostPlatform.UNSUPPORTED) throw new VmException("FoxBook поддерживает Windows и Linux x86-64.");
+        if (host == HostPlatform.UNSUPPORTED) throw new VmException(tr("FoxBook поддерживает Windows и Linux x86-64."));
         if (!requested.diskImage().toAbsolutePath().normalize()
                 .equals(config.diskImage().toAbsolutePath().normalize()))
             throw new VmException("Requested disk image does not match configured QEMU disk");
@@ -94,8 +96,8 @@ public final class QemuProcessBackend implements VmBackend {
             accelerator = "tcg";
             startAndRecord("tcg,thread=multi");
             if (process.waitFor(2500, TimeUnit.MILLISECONDS)) {
-                String hint = host == HostPlatform.LINUX ? ". Проверь наличие модулей QXL и SPICE в системе" : "";
-                throw new VmException("QEMU завершился при старте" + hint + ". Журнал: "
+                String hint = host == HostPlatform.LINUX ? tr(". Проверь наличие модулей QXL и SPICE в системе") : "";
+                throw new VmException(tr("QEMU завершился при старте") + hint + tr(". Журнал: ")
                         + config.workingDirectory().resolve("qemu.log"));
             }
         } catch (IOException e) {
@@ -112,7 +114,7 @@ public final class QemuProcessBackend implements VmBackend {
         if (started.isEmpty() && !process.isAlive()) return;
         Properties record = new Properties();
         record.setProperty("pid", Long.toString(process.pid()));
-        record.setProperty("started", started.orElseThrow(() -> new IOException("Не удалось определить время запуска QEMU")).toString());
+        record.setProperty("started", started.orElseThrow(() -> new IOException(tr("Не удалось определить время запуска QEMU"))).toString());
         record.setProperty("name", sessionName);
         record.setProperty("exe", config.executable().toAbsolutePath().toString());
         record.setProperty("disk", config.diskImage().toAbsolutePath().toString());
@@ -147,7 +149,7 @@ public final class QemuProcessBackend implements VmBackend {
                     record.getProperty("name"), Integer.parseInt(record.getProperty("qmp")),
                     Integer.parseInt(record.getProperty("spice")), record.getProperty("accel"));
         } catch (IOException | RuntimeException error) {
-            throw new VmException("Не удалось восстановить связь с прежним QEMU: " + error.getMessage(), error);
+            throw new VmException(tr("Не удалось восстановить связь с прежним QEMU: ") + error.getMessage(), error);
         }
     }
 
@@ -168,7 +170,7 @@ public final class QemuProcessBackend implements VmBackend {
                         .redirectErrorStream(true).start();
                 String line;
                 try {
-                    if (!query.waitFor(4, TimeUnit.SECONDS)) throw new IOException("Истекло время проверки прежнего процесса");
+                    if (!query.waitFor(4, TimeUnit.SECONDS)) throw new IOException(tr("Истекло время проверки прежнего процесса"));
                     line = new String(query.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 } finally {
                     if (query.isAlive()) query.destroyForcibly();
@@ -185,16 +187,16 @@ public final class QemuProcessBackend implements VmBackend {
             }
             return null;
         } catch (IOException | RuntimeException error) {
-            throw new VmException("Прежний QEMU ещё работает. Не удалось подключиться: " + error.getMessage(), error);
+            throw new VmException(tr("Прежний QEMU ещё работает. Не удалось подключиться: ") + error.getMessage(), error);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw new VmException("Проверка прежнего QEMU прервана.", error);
+            throw new VmException(tr("Проверка прежнего QEMU прервана."), error);
         }
     }
 
     private static String argument(String line, String pattern) throws IOException {
         var match = java.util.regex.Pattern.compile(pattern).matcher(line);
-        if (!match.find()) throw new IOException("Не удалось прочитать параметры сеанса");
+        if (!match.find()) throw new IOException(tr("Не удалось прочитать параметры сеанса"));
         return match.group(1);
     }
 
@@ -202,7 +204,7 @@ public final class QemuProcessBackend implements VmBackend {
                                                  String name, int qmp, int spice, String accel) throws IOException {
         if (!handle.info().command().map(Path::of).filter(command -> sameFile(command, exe)).isPresent()
                 || qmp < 1 || qmp > 65535 || spice < 1 || spice > 65535
-                || !name.matches("FoxBook VM|FoxBook-VM-[0-9a-f-]{36}")) throw new IOException("Личность процесса QEMU не подтверждена");
+                || !name.matches("FoxBook VM|FoxBook-VM-[0-9a-f-]{36}")) throw new IOException(tr("Личность процесса QEMU не подтверждена"));
         var backend = new QemuProcessBackend(new QemuConfig(exe, disk, null, null, null, directory,
                 1024, 1, 1280, 800, false, false));
         backend.retained = handle;
@@ -211,7 +213,7 @@ public final class QemuProcessBackend implements VmBackend {
         backend.accelerator = accel;
         String identity = backend.executeQmpOnce("query-name", 2000);
         if (!java.util.regex.Pattern.compile("\"name\"\\s*:\\s*\"" + name + "\"").matcher(identity).find())
-            throw new IOException("Имя сеанса QEMU не совпадает");
+            throw new IOException(tr("Имя сеанса QEMU не совпадает"));
         backend.paused = backend.probeGuestState() == GuestState.PAUSED;
         return backend;
     }
@@ -321,7 +323,8 @@ public final class QemuProcessBackend implements VmBackend {
         else
             args.addAll(List.of("-boot", "order=c,menu=on"));
         if (qmpPort > 0) args.addAll(List.of("-qmp", "tcp:127.0.0.1:" + qmpPort + ",server=on,wait=off"));
-        if (spicePort > 0) args.addAll(List.of("-spice", "addr=127.0.0.1,port=" + spicePort + ",disable-ticketing=on"));
+        if (spicePort > 0) args.addAll(List.of("-spice", "addr=127.0.0.1,port=" + spicePort
+                + ",disable-ticketing=on,streaming-video=off"));
         if (config.firmwareCode() != null) {
             args.addAll(List.of("-drive", "if=pflash,format=raw,unit=0,readonly=on,file="
                             + qemuFileOption(config.firmwareCode()),
@@ -464,21 +467,21 @@ public final class QemuProcessBackend implements VmBackend {
         GuestState state = parseGuestState(executeQmp("query-status"));
         if (state == GuestState.SUSPENDED) {
             if (!WAKEUP_SUPPORT.matcher(executeQmp("query-current-machine")).find())
-                throw new VmException("Эта конфигурация QEMU не поддерживает выход из сна Linux.");
+                throw new VmException(tr("Эта конфигурация QEMU не поддерживает выход из сна Linux."));
             executeQmp("system_wakeup");
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             do {
                 state = probeGuestState();
                 if (state == GuestState.RUNNING) break;
-                if (state == GuestState.SHUTDOWN) throw new VmException("Linux выключился во время пробуждения.");
+                if (state == GuestState.SHUTDOWN) throw new VmException(tr("Linux выключился во время пробуждения."));
                 try { Thread.sleep(120); }
                 catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    throw new VmException("Пробуждение Linux прервано.", interrupted);
+                    throw new VmException(tr("Пробуждение Linux прервано."), interrupted);
                 }
             } while (System.nanoTime() < deadline);
             if (state != GuestState.RUNNING)
-                throw new VmException("QEMU ещё не подтвердил пробуждение Linux. Попробуй открыть ноутбук снова.");
+                throw new VmException(tr("QEMU ещё не подтвердил пробуждение Linux. Попробуй открыть ноутбук снова."));
         } else if (state == GuestState.PAUSED) {
             executeQmp("cont");
             state = GuestState.RUNNING;
@@ -486,7 +489,7 @@ public final class QemuProcessBackend implements VmBackend {
         if (state == GuestState.RUNNING) {
             paused = false;
         } else if (state == GuestState.SHUTDOWN) {
-            throw new VmException("Linux завершает работу.");
+            throw new VmException(tr("Linux завершает работу."));
         }
     }
 
@@ -553,6 +556,21 @@ public final class QemuProcessBackend implements VmBackend {
         clearExitedProcess(current);
         paused = false;
         return true;
+    }
+
+    void emergencyStop() throws VmException {
+        Process child = process;
+        ProcessHandle target = child == null ? retained : child.toHandle();
+        if (target == null || !target.isAlive()) return;
+        if (!target.destroyForcibly() && target.isAlive()) throw new VmException("Could not terminate QEMU.");
+        try {
+            target.onExit().get(6, TimeUnit.SECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new VmException("Emergency stop was interrupted.", error);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException error) {
+            throw new VmException("QEMU has not exited.", error);
+        }
     }
 
     private void clearExitedProcess(ProcessHandle expected) {

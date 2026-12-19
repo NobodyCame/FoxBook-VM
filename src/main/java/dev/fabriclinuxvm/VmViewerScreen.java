@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
@@ -46,7 +48,7 @@ final class VmViewerScreen extends Screen {
     }
 
     @Override protected void init() {
-        wakeButton = addRenderableWidget(new FoxBookTheme.Action(120, 22, "Разбудить Linux", true, this::wakeGuest));
+        wakeButton = addRenderableWidget(new FoxBookTheme.Action(120, 22, tr("Разбудить Linux"), true, this::wakeGuest));
         wakeButton.setPosition(width / 2 - 60, height / 2 + 2);
         wakeButton.visible = false;
         if (viewer != null) return;
@@ -65,7 +67,7 @@ final class VmViewerScreen extends Screen {
         }
         wakeButton.visible = viewer != null && viewer.guestSuspended();
         wakeButton.active = wakeButton.visible && !waking;
-        wakeButton.label(waking ? "Пробуждаю…" : "Разбудить Linux");
+        wakeButton.label(waking ? tr("Пробуждаю…") : tr("Разбудить Linux"));
         if (!wakeButton.visible) wakeError = null;
     }
 
@@ -74,7 +76,7 @@ final class VmViewerScreen extends Screen {
             try {
                 viewer.consumeFrame(this::upload);
             } catch (RuntimeException failure) {
-                error = "Не удалось отрисовать экран ВМ. См. журнал Minecraft";
+                error = tr("Не удалось отрисовать экран ВМ. См. журнал Minecraft");
                 LOGGER.error("Could not upload the Linux display texture", failure);
                 releaseCapture();
                 viewer.close();
@@ -101,14 +103,14 @@ final class VmViewerScreen extends Screen {
                     left, top, right, bottom, 0, 1, 0, 1);
         }
         if (suspended) {
-            graphics.centeredText(font, "Linux спит", width / 2, height / 2 - 17, FoxBookTheme.TEXT);
+            graphics.centeredText(font, tr("Linux спит"), width / 2, height / 2 - 17, FoxBookTheme.TEXT);
         }
         String hint = error != null ? error : texture == null && viewer != null ? viewer.status()
-                : captured ? "Ctrl+Alt+G — отпустить ввод  ·  Ctrl+Alt+Q — закрыть ноутбук"
-                : "Клик — ввод в Linux  ·  F10 — настройки  ·  Esc — назад";
+                : captured ? tr("Ctrl+Alt+G — отпустить ввод  ·  Ctrl+Alt+Q — закрыть ноутбук")
+                : tr("Клик — ввод в Linux  ·  F10 — настройки  ·  Esc — назад");
         if (texture != null && viewer != null && !viewer.inputReady()) hint = viewer.status();
         if (suspended && wakeError != null) hint = wakeError;
-        if (controller.usingSoftwareEmulation()) hint += "  ·  TCG (программная эмуляция)";
+        if (controller.usingSoftwareEmulation()) hint += tr("  ·  TCG (программная эмуляция)");
         hint = font.plainSubstrByWidth(hint, Math.max(1, width - 12));
         int hintWidth = font.width(hint);
         int hintX = (width - hintWidth) / 2;

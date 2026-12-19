@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.bridge.SpiceBridgeMain;
 import dev.fabriclinuxvm.bridge.SpiceFrameMap;
 import dev.fabriclinuxvm.platform.HostPlatform;
@@ -35,7 +37,7 @@ public final class SpiceTextureViewer implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Object frameLock = new Object();
     private volatile Attempt current;
-    private volatile String status = "Подключение SPICE…";
+    private volatile String status = tr("Подключение SPICE…");
     private volatile boolean guestStopped;
     private volatile boolean guestSuspended;
     private volatile long suspensionGeneration;
@@ -54,7 +56,7 @@ public final class SpiceTextureViewer implements AutoCloseable {
     }
 
     public String status() {
-        return guestSuspended ? "Linux спит · разбуди ВМ для продолжения" : status;
+        return guestSuspended ? tr("Linux спит · разбуди ВМ для продолжения") : status;
     }
 
     public boolean guestStopped() { return guestStopped; }
@@ -115,7 +117,7 @@ public final class SpiceTextureViewer implements AutoCloseable {
                     continue;
                 }
                 if (failures > 0) {
-                    status = "Переподключение экрана SPICE…";
+                    status = tr("Переподключение экрана SPICE…");
                     Thread.sleep(800L * failures);
                 }
                 if (closed.get()) return;
@@ -125,8 +127,8 @@ public final class SpiceTextureViewer implements AutoCloseable {
                 } catch (NativeRuntimeMissing error) {
                     if (!closed.get()) {
                         status = HostPlatform.current() == HostPlatform.LINUX
-                                ? "Не загрузилась SPICE GLib. Пакеты для Linux указаны в справке FoxBook."
-                                : "Не загрузились библиотеки SPICE. См. spice-viewer.log в папке ВМ.";
+                                ? tr("Не загрузилась SPICE GLib. Пакеты для Linux указаны в справке FoxBook.")
+                                : tr("Не загрузились библиотеки SPICE. См. spice-viewer.log в папке ВМ.");
                     }
                     return;
                 } catch (IOException error) {
@@ -134,11 +136,11 @@ public final class SpiceTextureViewer implements AutoCloseable {
                         LOGGER.warn("SPICE bridge attempt {} failed: {}", failures + 1, error.toString());
                 }
                 if (displayGeneration == suspensionGeneration && !guestSuspended && ++failures >= MAX_ATTEMPTS)
-                    status = "Экран SPICE отключён. См. spice-viewer.log в папке ВМ";
+                    status = tr("Экран SPICE отключён. См. spice-viewer.log в папке ВМ");
             }
         } catch (IOException | LinkageError error) {
             if (!closed.get()) {
-                status = "Не удалось запустить SPICE. См. журнал Minecraft";
+                status = tr("Не удалось запустить SPICE. См. журнал Minecraft");
                 LOGGER.error("Could not start the FoxBook SPICE bridge", error);
             }
         } catch (InterruptedException interrupted) {
@@ -191,7 +193,7 @@ public final class SpiceTextureViewer implements AutoCloseable {
             pending = new Frame(width, height, region, mapping.bytes().slice(0, region.bytes()));
         }
         attempt.hasFrame = true;
-        status = "SPICE подключён";
+        status = tr("SPICE подключён");
     }
 
     private Process launch(BundledSpice runtime, String mapName) throws IOException {
@@ -233,7 +235,7 @@ public final class SpiceTextureViewer implements AutoCloseable {
                     }
                     if (attempt != null) attempt.stop();
                 } else if (guestSuspended && state == GuestState.RUNNING) {
-                    status = "Подключение экрана после сна…";
+                    status = tr("Подключение экрана после сна…");
                     guestSuspended = false;
                 } else if (!guestSuspended && attempt != null) {
                     long now = System.nanoTime();

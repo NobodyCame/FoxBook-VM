@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.vm.VmBackend;
 import dev.fabriclinuxvm.vm.VmController;
 import net.minecraft.client.Minecraft;
@@ -17,7 +19,7 @@ import static dev.fabriclinuxvm.FoxBookTheme.*;
 final class VmLaunchScreen extends Screen {
     private final VmController controller;
     private final AtomicBoolean closed = new AtomicBoolean();
-    private volatile String status = "Запуск Linux…";
+    private volatile String status = tr("Запуск Linux…");
     private volatile String error;
     private boolean launchStarted;
 
@@ -27,7 +29,7 @@ final class VmLaunchScreen extends Screen {
     }
 
     @Override protected void init() {
-        Action setup = addRenderableWidget(new Action(130, 20, "Открыть настройки", false, () -> {
+        Action setup = addRenderableWidget(new Action(130, 20, tr("Открыть настройки"), false, () -> {
             closed.set(true);
             Minecraft.getInstance().setScreenAndShow(VmSetupScreen.entry(controller));
         }));
@@ -49,7 +51,7 @@ final class VmLaunchScreen extends Screen {
             } else {
                 Throwable cause = failure.getCause() == null ? failure : failure.getCause();
                 error = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
-                status = "Не удалось запустить Linux";
+                status = tr("Не удалось запустить Linux");
             }
         }));
     }
@@ -70,7 +72,7 @@ final class VmLaunchScreen extends Screen {
             int y = top + 57;
             graphics.fill(left + 12, y, left + 12 + track, y + 3, BORDER);
             graphics.fill(left + 12 + start, y, left + 12 + start + Math.min(track, 40), y + 3, ACCENT);
-            graphics.centeredText(font, "Esc — вернуться в игру", width / 2, top + 72, MUTED);
+            graphics.centeredText(font, tr("Esc — вернуться в игру"), width / 2, top + 72, MUTED);
         } else {
             graphics.enableScissor(left + 11, top + 41, left + panelWidth - 11, top + 84);
             graphics.textWithWordWrap(font, Component.literal(error), left + 12, top + 44, panelWidth - 24, ALERT);

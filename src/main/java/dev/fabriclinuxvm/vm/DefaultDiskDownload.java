@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -35,7 +37,7 @@ public final class DefaultDiskDownload implements Runnable {
     private static final int MAX_CONFIRMATION_HTML = 2_000_000;
 
     private final Path destination;
-    private volatile String stage = "Подготовка загрузки…";
+    private volatile String stage = tr("Подготовка загрузки…");
     private volatile long completed;
     private volatile long total;
     private volatile boolean done;
@@ -60,7 +62,7 @@ public final class DefaultDiskDownload implements Runnable {
     public void cancel() {
         if (done) return;
         cancelRequested = true;
-        stage = "Отмена загрузки…";
+        stage = tr("Отмена загрузки…");
         InputStream input = activeInput;
         if (input != null) {
             try { input.close(); } catch (IOException ignored) { }
@@ -71,7 +73,7 @@ public final class DefaultDiskDownload implements Runnable {
 
     private void checkCancelled() throws InterruptedException {
         if (cancelRequested || Thread.currentThread().isInterrupted()) {
-            throw new InterruptedException("Загрузка отменена пользователем.");
+            throw new InterruptedException(tr("Загрузка отменена пользователем."));
         }
     }
 
@@ -86,11 +88,11 @@ public final class DefaultDiskDownload implements Runnable {
             Files.createDirectories(destination);
             Files.deleteIfExists(zip);
 
-            stage = "Скачивание образа…";
+            stage = tr("Скачивание образа…");
             download(zip);
             checkCancelled();
 
-            stage = "Распаковка образа…";
+            stage = tr("Распаковка образа…");
             completed = 0;
             total = uncompressedSize(zip);
             deleteTree(staging);
@@ -102,7 +104,7 @@ public final class DefaultDiskDownload implements Runnable {
             Path finalDisk = destination.resolve(VmDisks.READY_IMAGE);
             if (Files.exists(finalDisk)) {
                 throw new IOException(
-                    "В этой папке уже есть " + finalDisk.getFileName()
+                    tr("В этой папке уже есть ") + finalDisk.getFileName()
                 );
             }
 
@@ -111,17 +113,17 @@ public final class DefaultDiskDownload implements Runnable {
 
             deleteTree(staging);
             Files.deleteIfExists(zip);
-            stage = "Образ готов: " + finalDisk.getFileName();
+            stage = tr("Образ готов: ") + finalDisk.getFileName();
         } catch (Throwable error) {
             if (cancelRequested || error instanceof InterruptedException) {
                 failure = null;
-                stage = "Загрузка отменена";
+                stage = tr("Загрузка отменена");
                 try { Files.deleteIfExists(zip); } catch (IOException ignored) { }
                 try { deleteTree(staging); } catch (IOException ignored) { }
                 Thread.interrupted();
             } else {
                 failure = error;
-                stage = "Ошибка загрузки: " +
+                stage = tr("Ошибка загрузки: ") +
                     (error.getMessage() == null
                         ? error.getClass().getSimpleName()
                         : error.getMessage());
@@ -170,13 +172,13 @@ public final class DefaultDiskDownload implements Runnable {
             FormData form = parseConfirmationForm(html, response.uri());
             if (form == null) {
                 throw new IOException(
-                    "Google Drive показал страницу подтверждения, " +
-                    "но форма Download anyway не найдена. " +
-                    "Возможно, Google изменил страницу или файл требует доступа."
+                    tr("Google Drive показал страницу подтверждения, ") +
+                    tr("но форма Download anyway не найдена. ") +
+                    tr("Возможно, Google изменил страницу или файл требует доступа.")
                 );
             }
 
-            stage = "Подтверждение загрузки Google Drive…";
+            stage = tr("Подтверждение загрузки Google Drive…");
             checkCancelled();
             response = send(client, form.action, form.method, form.fields);
             checkCancelled();
@@ -191,8 +193,8 @@ public final class DefaultDiskDownload implements Runnable {
                     input.readNBytes(100_000), StandardCharsets.UTF_8
                 );
                 throw new IOException(
-                    "Google Drive вместо ZIP вернул HTML после подтверждения. " +
-                    "Проверьте доступ к файлу. Ответ: " + shorten(body)
+                    tr("Google Drive вместо ZIP вернул HTML после подтверждения. ") +
+                    tr("Проверьте доступ к файлу. Ответ: ") + shorten(body)
                 );
             }
 
@@ -210,7 +212,7 @@ public final class DefaultDiskDownload implements Runnable {
                 }
             }
         } catch (IOException error) {
-            if (cancelRequested) throw new InterruptedException("Загрузка отменена.");
+            if (cancelRequested) throw new InterruptedException(tr("Загрузка отменена."));
             throw error;
         } finally {
             activeInput = null;
@@ -252,7 +254,7 @@ public final class DefaultDiskDownload implements Runnable {
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
             try { response.body().close(); } catch (IOException ignored) { }
-            throw new IOException("Google Drive ответил HTTP " + status);
+            throw new IOException(tr("Google Drive ответил HTTP ") + status);
         }
         return response;
     }
@@ -269,14 +271,14 @@ public final class DefaultDiskDownload implements Runnable {
                 signature[0] != 'P' || signature[1] != 'K') {
                 Files.deleteIfExists(zip);
                 throw new IOException(
-                    "Google Drive вернул не ZIP-архив. " +
-                    "Возможно, подтверждение загрузки не удалось."
+                    tr("Google Drive вернул не ZIP-архив. ") +
+                    tr("Возможно, подтверждение загрузки не удалось.")
                 );
             }
         }
         if (Files.size(zip) < 4) {
             Files.deleteIfExists(zip);
-            throw new IOException("Загруженный файл слишком мал и не похож на ZIP.");
+            throw new IOException(tr("Загруженный файл слишком мал и не похож на ZIP."));
         }
     }
 
@@ -416,7 +418,7 @@ public final class DefaultDiskDownload implements Runnable {
                 checkCancelled();
                 Path output = staging.resolve(entry.getName()).normalize();
                 if (!output.startsWith(staging)) {
-                    throw new IOException("Архив содержит небезопасный путь.");
+                    throw new IOException(tr("Архив содержит небезопасный путь."));
                 }
                 if (entry.isDirectory()) {
                     Files.createDirectories(output);
@@ -433,7 +435,7 @@ public final class DefaultDiskDownload implements Runnable {
                 }
                 if (output.getFileName().toString().toLowerCase().endsWith(".qcow2")) {
                     if (found != null) {
-                        throw new IOException("В ZIP найдено больше одного qcow2-диска.");
+                        throw new IOException(tr("В ZIP найдено больше одного qcow2-диска."));
                     }
                     found = output;
                 }
@@ -442,7 +444,7 @@ public final class DefaultDiskDownload implements Runnable {
 
         if (found == null || !Files.isRegularFile(found) ||
             Files.size(found) < 1024 * 1024) {
-            throw new IOException("В архиве не найден корректный qcow2-образ.");
+            throw new IOException(tr("В архиве не найден корректный qcow2-образ."));
         }
         return found;
     }

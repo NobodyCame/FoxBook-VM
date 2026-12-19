@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -15,7 +17,7 @@ public final class FoxBookSettings {
     public enum UiMode { GUI, TERMINAL }
 
     public enum PerformanceProfile {
-        LIGHT("Лёгкий", 1536, 1, 15), BALANCED("Баланс", 2560, 2, 30), BROWSER("Браузер", 4096, 4, 45);
+        LIGHT(tr("Лёгкий"), 1536, 1, 15), BALANCED(tr("Баланс"), 2560, 2, 30), BROWSER(tr("Браузер"), 4096, 4, 45);
 
         private final String label;
         private final int memory, cores, fps;
@@ -28,7 +30,7 @@ public final class FoxBookSettings {
         }
 
         public String label() { return label; }
-        public String description() { return memory + " МиБ · " + cores + " vCPU · " + fps + " FPS"; }
+        public String description() { return memory + tr(" МиБ · ") + cores + " vCPU · " + fps + " FPS"; }
         public boolean matches(FoxBookSettings settings) {
             return memory == settings.memoryMiB && cores == settings.vcpus && fps == settings.displayFps;
         }

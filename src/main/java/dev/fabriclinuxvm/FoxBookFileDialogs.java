@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.platform.HostPlatform;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLDialog;
@@ -27,7 +29,7 @@ final class FoxBookFileDialogs {
             return;
         }
         if (request != null) {
-            if (!request.completed) throw new IllegalStateException("Обзор уже открыт.");
+            if (!request.completed) throw new IllegalStateException(tr("Обзор уже открыт."));
             request.close();
         }
         Request next = new Request(start, result);
@@ -49,13 +51,13 @@ final class FoxBookFileDialogs {
         try {
             if (files == 0) {
                 String error = SDLError.SDL_GetError();
-                result = new Result(null, error == null || error.isBlank() ? "Системный обзор недоступен." : error);
+                result = new Result(null, error == null || error.isBlank() ? tr("Системный обзор недоступен.") : error);
             } else {
                 long first = MemoryUtil.memGetAddress(files);
                 result = new Result(first == 0 ? null : Path.of(MemoryUtil.memUTF8(first)).toAbsolutePath().normalize(), null);
             }
         } catch (RuntimeException error) {
-            result = new Result(null, "Системный обзор вернул неверный путь.");
+            result = new Result(null, tr("Системный обзор вернул неверный путь."));
         }
         pending.completed = true;
         Result finalResult = result;

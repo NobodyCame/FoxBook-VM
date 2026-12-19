@@ -41,6 +41,7 @@ public final class FabricLinuxVmClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> vm.shutdownForClientExit());
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            FoxBookText.language(client.getLanguageManager().getSelected());
             boolean down = openControls.isDown();
             if (down && !wasDown && !(client.gui.screen() instanceof VmViewerScreen)) openControls(client);
             wasDown = down;

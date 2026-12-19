@@ -1,8 +1,11 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.platform.HostPlatform;
 import dev.fabriclinuxvm.vm.DefaultDiskDownload;
 import dev.fabriclinuxvm.vm.FoxBookSettings;
+import dev.fabriclinuxvm.vm.VmBackend;
 import dev.fabriclinuxvm.vm.VmController;
 import dev.fabriclinuxvm.vm.VmDisks;
 import net.minecraft.client.Minecraft;
@@ -40,7 +43,7 @@ import static dev.fabriclinuxvm.FoxBookTheme.*;
 /** FoxBook's dashboard. File transfers, scans and QEMU operations run off the game thread. */
 final class VmSetupScreen extends Screen {
     private enum Page {
-        HOME("Главная"), DISKS("Диски"), SYSTEM("Система"), LAPTOP("Ноутбук"), HELP("Помощь");
+        HOME(tr("Главная")), DISKS(tr("Диски")), SYSTEM(tr("Система")), LAPTOP(tr("Ноутбук")), HELP(tr("Помощь"));
         final String label;
         Page(String label) { this.label = label; }
     }
@@ -48,31 +51,32 @@ final class VmSetupScreen extends Screen {
     private static final int GAP = 5, BUTTON = 20;
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
     private static final Map<String, String> COMMANDS = Map.ofEntries(
-            Map.entry("help", "help [команда] — справка."),
-            Map.entry("fastfetch", "fastfetch — сводка FoxBook и ASCII-лиса."),
-            Map.entry("clear", "clear — очистить вывод; Ctrl+L делает то же."),
-            Map.entry("status", "status — состояние гостя и загрузочный диск."),
-            Map.entry("ls", "ls [disks|logs] — образы или файлы журналов."),
-            Map.entry("rescan", "rescan — обновить список образов."),
-            Map.entry("mount", "mount <имя|номер|auto> — выбрать диск для следующей загрузки."),
-            Map.entry("umount", "umount — отключить загрузочный диск. Работающая ВМ сохранит свой диск."),
-            Map.entry("boot", "boot [iso] — открыть или запустить Linux; boot iso загружает выбранный ISO."),
-            Map.entry("resume", "resume — продолжить работу гостя и открыть экран."),
-            Map.entry("pause", "pause — приостановить работающую ВМ в RAM."),
-            Map.entry("shutdown", "shutdown — штатно выключить Linux после подтверждения."),
-            Map.entry("iso", "iso [browse|clear|путь] — ISO для установщика."),
-            Map.entry("folder", "folder [open|browse|путь] — папка дисков."),
-            Map.entry("mkdisk", "mkdisk [ГиБ] — создать и выбрать новый QCOW2, от 8 до 256 ГиБ."),
-            Map.entry("download", "download — скачать готовый Linux в фоне."),
-            Map.entry("cancel", "cancel — отменить загрузку готового Linux."),
-            Map.entry("backup", "backup — скопировать выбранный диск в папку резервных копий."),
-            Map.entry("settings", "settings — значения настроек."),
-            Map.entry("set", "set <ram|cpu|accel|fps|disk-size|frame|scaling|autostart|close|timeout> <значение>"),
-            Map.entry("profile", "profile <light|balanced|browser> — применить профиль."),
-            Map.entry("deps", "deps — команды установки пакетов для Linux."),
-            Map.entry("logs", "logs <qemu|spice|backups|open> — открыть журнал или папку."),
-            Map.entry("gui", "gui — сохранить и открыть обычную панель."),
-            Map.entry("exit", "exit — вернуться в Minecraft.")
+            Map.entry("help", tr("help [команда] — справка.")),
+            Map.entry("fastfetch", tr("fastfetch — сводка FoxBook и ASCII-лиса.")),
+            Map.entry("clear", tr("clear — очистить вывод; Ctrl+L делает то же.")),
+            Map.entry("status", tr("status — состояние гостя и загрузочный диск.")),
+            Map.entry("ls", tr("ls [disks|logs] — образы или файлы журналов.")),
+            Map.entry("rescan", tr("rescan — обновить список образов.")),
+            Map.entry("mount", tr("mount <имя|номер|auto> — выбрать диск для следующей загрузки.")),
+            Map.entry("umount", tr("umount — отключить загрузочный диск. Работающая ВМ сохранит свой диск.")),
+            Map.entry("boot", tr("boot [iso] — открыть или запустить Linux; boot iso загружает выбранный ISO.")),
+            Map.entry("resume", tr("resume — продолжить работу гостя и открыть экран.")),
+            Map.entry("pause", tr("pause — приостановить работающую ВМ в RAM.")),
+            Map.entry("shutdown", tr("shutdown — штатно выключить Linux после подтверждения.")),
+            Map.entry("poweroff", tr("poweroff — экстренно выключить ВМ после подтверждения.", "poweroff — force the VM to stop after confirmation.")),
+            Map.entry("iso", tr("iso [browse|clear|путь] — ISO для установщика.")),
+            Map.entry("folder", tr("folder [open|browse|путь] — папка дисков.")),
+            Map.entry("mkdisk", tr("mkdisk [ГиБ] — создать и выбрать новый QCOW2, от 8 до 256 ГиБ.")),
+            Map.entry("download", tr("download — скачать готовый Linux в фоне.")),
+            Map.entry("cancel", tr("cancel — отменить загрузку готового Linux.")),
+            Map.entry("backup", tr("backup — скопировать выбранный диск в папку резервных копий.")),
+            Map.entry("settings", tr("settings — значения настроек.")),
+            Map.entry("set", tr("set <ram|cpu|accel|fps|disk-size|frame|scaling|autostart|close|timeout> <значение>")),
+            Map.entry("profile", tr("profile <light|balanced|browser> — применить профиль.")),
+            Map.entry("deps", tr("deps — команды установки пакетов для Linux.")),
+            Map.entry("logs", tr("logs <qemu|spice|backups|open> — открыть журнал или папку.")),
+            Map.entry("gui", tr("gui — сохранить и открыть обычную панель.")),
+            Map.entry("exit", tr("exit — вернуться в Minecraft."))
     );
     private static final List<String> SETTING_NAMES =
             List.of("ram", "cpu", "accel", "fps", "disk-size", "frame", "scaling", "autostart", "close", "timeout");
@@ -87,6 +91,7 @@ final class VmSetupScreen extends Screen {
     private static DefaultDiskDownload download;
     private static String operation;
     private static boolean pickerOpen;
+    private static boolean emergencyStopping;
     private final VmController controller;
     private final FoxBookSettings settings;
     private final List<Row> rows = new ArrayList<>();
@@ -143,7 +148,7 @@ final class VmSetupScreen extends Screen {
         cursor = 0;
         Action exit = addRenderableWidget(new Action(20, 20, "×", false, this::onClose));
         exit.setPosition(left + panelWidth - 28, top + 9);
-        exit.help("Вернуться в Minecraft");
+        exit.help(tr("Вернуться в Minecraft"));
         if (settings.uiMode() == FoxBookSettings.UiMode.TERMINAL) {
             buildTerminal();
             return;
@@ -169,7 +174,7 @@ final class VmSetupScreen extends Screen {
         boolean first = terminal == null;
         if (first) terminal = new FoxBookTerminal(this::runCommand, this::completeCommand);
         int tabWidth = (panelWidth - 20 - 3 * GAP) / 4;
-        terminalButton(0, tabWidth, "Обычная панель", () -> changeMode(FoxBookSettings.UiMode.GUI));
+        terminalButton(0, tabWidth, tr("Обычная панель"), () -> changeMode(FoxBookSettings.UiMode.GUI));
         terminalButton(1, tabWidth, "help", () -> runCommand("help"));
         terminalButton(2, tabWidth, "fastfetch", this::fastfetch);
         terminalButton(3, tabWidth, "clear", terminal::clear);
@@ -194,7 +199,7 @@ final class VmSetupScreen extends Screen {
             rebuild();
         } catch (IOException failure) {
             settings.setUiMode(previous);
-            notice("Не удалось сохранить интерфейс: " + message(failure), true);
+            notice(tr("Не удалось сохранить интерфейс: ") + message(failure), true);
         }
     }
 
@@ -210,183 +215,184 @@ final class VmSetupScreen extends Screen {
     }
 
     private void home() {
-        int y = row(46, () -> running ? (paused ? "Linux на паузе" : "Linux работает")
-                : disks.isEmpty() ? "Подготовь свой ноутбук" : "Диски Linux доступны",
+        int y = row(46, () -> running ? (paused ? tr("Linux на паузе") : tr("Linux работает"))
+                : disks.isEmpty() ? tr("Подготовь свой ноутбук") : tr("Диски Linux доступны"),
                 () -> running ? name(runningDisk) + "  ·  " + controller.acceleratorLabel()
-                        : disks.isEmpty() ? "Скачай готовый образ или установи Linux из ISO."
-                        : selectedAvailable() ? "Загрузка с " + name(selected) : "Выбери доступный диск во вкладке «Диски».");
+                        : disks.isEmpty() ? tr("Скачай готовый образ или установи Linux из ISO.")
+                        : selectedAvailable() ? tr("Загрузка с ") + name(selected) : tr("Выбери доступный диск во вкладке «Диски»."));
         int x = innerLeft + 7, w = (innerWidth - 14 - GAP) / 2;
-        Action start = action(x, y + 50, w, "Запустить Linux", true,
+        Action start = action(x, y + 50, w, tr("Запустить Linux"), true,
                 () -> {
                     if (running || selectedAvailable()) boot(false);
                     else if ((disks.isEmpty() && canDownload()) || downloading()) downloadOrCancel();
                     else open(Page.DISKS);
                 }, () -> running || selectedAvailable() ? !locked() : operation == null && !pickerOpen);
-        Action second = action(x + w + GAP, y + 50, innerWidth - 14 - w - GAP, "Диски и ISO", false,
+        Action second = action(x + w + GAP, y + 50, innerWidth - 14 - w - GAP, tr("Диски и ISO"), false,
                 () -> { if (running) askToStop(); else open(Page.DISKS); }, () -> !running || !locked());
         refreshers.add(() -> {
-            start.label(paused ? "Возобновить Linux" : running ? "Открыть экран" : selectedAvailable() ? "Запустить Linux"
-                    : downloading() ? "Отменить загрузку"
-                    : disks.isEmpty() && canDownload() ? "Скачать готовый Linux" : "Выбрать диск");
-            second.label(running ? "Выключить Linux" : "Диски и ISO");
+            start.label(paused ? tr("Возобновить Linux") : running ? tr("Открыть экран") : selectedAvailable() ? tr("Запустить Linux")
+                    : downloading() ? tr("Отменить загрузку")
+                    : disks.isEmpty() && canDownload() ? tr("Скачать готовый Linux") : tr("Выбрать диск"));
+            second.label(running ? tr("Выключить Linux") : tr("Диски и ISO"));
         });
         cursor = y + 75;
-        Action pause = action(x, cursor, w, "Пауза в RAM", false,
+        Action pause = action(x, cursor, w, tr("Пауза в RAM"), false,
                 () -> {
-                    if (running) run("Ставлю Linux на паузу…", controller::pauseVm, "Linux на паузе.", false);
+                    if (running) run(tr("Ставлю Linux на паузу…"), controller::pauseVm, tr("Linux на паузе."), false);
                     else openPath(folder, true);
                 }, () -> !running || !locked() && !paused);
-        refreshers.add(() -> pause.label(running ? "Пауза в RAM" : "Открыть папку дисков"));
-        action(x + w + GAP, cursor, innerWidth - 14 - w - GAP, "Параметры ВМ", false,
+        refreshers.add(() -> pause.label(running ? tr("Пауза в RAM") : tr("Открыть папку дисков")));
+        action(x + w + GAP, cursor, innerWidth - 14 - w - GAP, tr("Параметры ВМ"), false,
                 () -> open(Page.SYSTEM), () -> true);
         cursor += 26;
+        single(tr("Экстренное выключение", "Emergency stop"), false, this::askEmergencyStop, () -> running && !emergencyStopping);
         downloadRow();
-        row(38, () -> "Ресурсы ноутбука", () -> settings.memoryMiB() + " МиБ ОЗУ  ·  " + settings.vcpus()
-                + " vCPU  ·  " + settings.displayFps() + " FPS экрана");
+        row(38, () -> tr("Ресурсы ноутбука"), () -> settings.memoryMiB() + tr(" МиБ ОЗУ  ·  ") + settings.vcpus()
+                + " vCPU  ·  " + settings.displayFps() + tr(" FPS экрана"));
     }
 
     private void disks() {
-        int y = row(40, () -> "Папка дисков", () -> folder.toString(), 115);
-        action(innerLeft + innerWidth - 110, y + 10, 52, "Открыть", false,
+        int y = row(40, () -> tr("Папка дисков"), () -> folder.toString(), 115);
+        action(innerLeft + innerWidth - 110, y + 10, 52, tr("Открыть"), false,
                 () -> openPath(folder, true), () -> true);
-        action(innerLeft + innerWidth - 55, y + 10, 48, "Обзор…", false,
+        action(innerLeft + innerWidth - 55, y + 10, 48, tr("Обзор…"), false,
                 () -> choose(true), this::canChangeStorage);
-        if (disks.isEmpty()) row(35, () -> "Диски Linux", () -> scanError.isEmpty()
-                ? "Добавь файл .qcow2 или создай новый диск." : scanError);
+        if (disks.isEmpty()) row(35, () -> tr("Диски Linux"), () -> scanError.isEmpty()
+                ? tr("Добавь файл .qcow2 или создай новый диск.") : scanError);
         for (Path disk : disks) {
-            int diskY = row(35, () -> name(disk), () -> disk.equals(runningDisk) ? "Подключён к работающей ВМ"
-                    : disk.equals(selected) ? "Загрузка по умолчанию" : "QCOW2", 80);
-            Action button = action(innerLeft + innerWidth - 77, diskY + 7, 70, "Выбрать", false,
+            int diskY = row(35, () -> name(disk), () -> disk.equals(runningDisk) ? tr("Подключён к работающей ВМ")
+                    : disk.equals(selected) ? tr("Загрузка по умолчанию") : "QCOW2", 80);
+            Action button = action(innerLeft + innerWidth - 77, diskY + 7, 70, tr("Выбрать"), false,
                     () -> chooseDefault(disk), () -> !locked());
             button.help(disk.toString());
             refreshers.add(() -> {
                 boolean chosen = disk.equals(selected);
                 button.select(chosen);
-                button.label(chosen ? "Выбран" : "Выбрать");
+                button.label(chosen ? tr("Выбран") : tr("Выбрать"));
                 if (chosen) button.active = false;
             });
         }
-        pairRow("Найдено дисков: " + disks.size(),
-                "Обновить", this::scanDisks, () -> !scanning && operation == null,
-                "Бэкап диска", this::backUpSelected, () -> canChangeStorage() && selectedAvailable());
+        pairRow(tr("Найдено дисков: ") + disks.size(),
+                tr("Обновить"), this::scanDisks, () -> !scanning && operation == null,
+                tr("Бэкап диска"), this::backUpSelected, () -> canChangeStorage() && selectedAvailable());
         if (!settings.defaultDisk().isBlank() || settings.diskUnmounted()) {
-            single("Выбирать диск автоматически", false, () -> chooseDefault(null), () -> !locked());
+            single(tr("Выбирать диск автоматически"), false, () -> chooseDefault(null), () -> !locked());
         }
-        stepRow("Новый диск", "Ёмкость пустого диска",
-                () -> settings.diskGiB() + " ГиБ", settings::diskGiB, settings::setDiskGiB, 8, 8, 256);
-        single("Создать пустой диск", false, () -> {
+        stepRow(tr("Новый диск"), tr("Ёмкость пустого диска"),
+                () -> settings.diskGiB() + tr(" ГиБ"), settings::diskGiB, settings::setDiskGiB, 8, 8, 256);
+        single(tr("Создать пустой диск"), false, () -> {
             int capacity = settings.diskGiB();
-            run("Создаю диск…", () -> controller.createDisk(capacity), "Новый диск создан и выбран.", false);
+            run(tr("Создаю диск…"), () -> controller.createDisk(capacity), tr("Новый диск создан и выбран."), false);
         }, this::canChangeStorage);
         downloadRow();
-        int isoY = row(62, () -> "Установочный ISO", () -> "Вставь путь или перетащи .iso на этот экран.");
+        int isoY = row(62, () -> tr("Установочный ISO"), () -> tr("Вставь путь или перетащи .iso на этот экран."));
         int browseWidth = 58;
-        EditBox iso = new EditBox(font, innerLeft + 7, 0, innerWidth - browseWidth - 21, BUTTON, text("Путь к ISO"));
+        EditBox iso = new EditBox(font, innerLeft + 7, 0, innerWidth - browseWidth - 21, BUTTON, text(tr("Путь к ISO")));
         iso.setMaxLength(1024);
         iso.setValue(isoText);
         iso.setResponder(value -> isoText = value);
-        iso.setHint(text("Путь к файлу .iso"));
+        iso.setHint(text(tr("Путь к файлу .iso")));
         place(iso, isoY + 34);
         refreshers.add(() -> iso.setEditable(canChangeStorage()));
-        action(innerLeft + innerWidth - browseWidth - 7, isoY + 34, browseWidth, "Обзор…", false,
+        action(innerLeft + innerWidth - browseWidth - 7, isoY + 34, browseWidth, tr("Обзор…"), false,
                 () -> choose(false), this::canChangeStorage);
-        split(cursor, "Загрузить ISO", () -> boot(true), this::canChangeStorage, "Сбросить ISO",
+        split(cursor, tr("Загрузить ISO"), () -> boot(true), this::canChangeStorage, tr("Сбросить ISO"),
                 () -> updateIso(null), () -> canChangeStorage() && !isoText.isBlank());
         cursor += 26;
-        int folderY = row(46, () -> "Указать папку вручную", () -> "");
-        EditBox folderField = new EditBox(font, innerLeft + 7, 0, innerWidth - 79, BUTTON, text("Путь к папке"));
+        int folderY = row(46, () -> tr("Указать папку вручную"), () -> "");
+        EditBox folderField = new EditBox(font, innerLeft + 7, 0, innerWidth - 79, BUTTON, text(tr("Путь к папке")));
         folderField.setMaxLength(1024);
         folderField.setValue(folderText);
         folderField.setResponder(value -> folderText = value);
-        folderField.setHint(text("Вставь путь к папке"));
+        folderField.setHint(text(tr("Вставь путь к папке")));
         place(folderField, folderY + 20);
         refreshers.add(() -> folderField.setEditable(canChangeStorage()));
-        action(innerLeft + innerWidth - 65, folderY + 20, 58, "Выбрать", false, this::folderFromField,
+        action(innerLeft + innerWidth - 65, folderY + 20, 58, tr("Выбрать"), false, this::folderFromField,
                 () -> canChangeStorage() && !folderText.isBlank());
     }
 
     private void system() {
-        int y = row(70, () -> "Профили производительности",
-                () -> "ОЗУ и vCPU применятся при следующем запуске Linux.");
+        int y = row(70, () -> tr("Профили производительности"),
+                () -> tr("ОЗУ и vCPU применятся при следующем запуске Linux."));
         int w = (innerWidth - 14 - 2 * GAP) / 3;
         for (var profile : FoxBookSettings.PerformanceProfile.values()) {
             Action button = action(innerLeft + 7 + profile.ordinal() * (w + GAP), y + 40, w, profile.label(), false, () -> {
                 profile.applyTo(settings);
-                save("Профиль сохранён");
+                save(tr("Профиль сохранён"));
             }, () -> operation == null);
             button.help(profile.description());
             refreshers.add(() -> button.select(profile.matches(settings)));
         }
-        stepRow("Память Linux", "Оставь часть ОЗУ хосту и Minecraft.",
-                () -> settings.memoryMiB() + " МиБ", settings::memoryMiB, settings::setMemoryMiB, 512, 1024, 8192);
-        stepRow("Виртуальные ядра", "Больше ядер полезно для браузера и установки пакетов.",
+        stepRow(tr("Память Linux"), tr("Оставь часть ОЗУ хосту и Minecraft."),
+                () -> settings.memoryMiB() + tr(" МиБ"), settings::memoryMiB, settings::setMemoryMiB, 512, 1024, 8192);
+        stepRow(tr("Виртуальные ядра"), tr("Больше ядер полезно для браузера и установки пакетов."),
                 () -> Integer.toString(settings.vcpus()), settings::vcpus, settings::setVcpus, 1, 1, 6);
-        toggleRow("Ускорение", "Применится при следующем запуске. При проблемах с виртуализацией выбери TCG.",
-                () -> settings.forceSoftwareEmulation() ? "TCG" : "Авто",
+        toggleRow(tr("Ускорение"), tr("Применится при следующем запуске. При проблемах с виртуализацией выбери TCG."),
+                () -> settings.forceSoftwareEmulation() ? "TCG" : tr("Авто"),
                 () -> settings.setForceSoftwareEmulation(!settings.forceSoftwareEmulation()));
-        stepRow("Частота экрана", "Применится при следующем открытии ноутбука.",
+        stepRow(tr("Частота экрана"), tr("Применится при следующем открытии ноутбука."),
                 () -> settings.displayFps() + " FPS", settings::displayFps, settings::setDisplayFps, 5, 15, 60);
-        toggleRow("Масштабирование", "Чёткий режим сохраняет резкие границы пикселей.",
-                () -> settings.smoothDisplay() ? "Плавное" : "Чёткое",
+        toggleRow(tr("Масштабирование"), tr("Чёткий режим сохраняет резкие границы пикселей."),
+                () -> settings.smoothDisplay() ? tr("Плавное") : tr("Чёткое"),
                 () -> settings.setSmoothDisplay(!settings.smoothDisplay()));
     }
 
     private void laptop() {
-        toggleRow("Запуск по предмету", "Правый клик с предметом «Ноутбук» или Laptop.",
-                () -> settings.autoStartFromNotebook() ? "Автозапуск" : "Открыть F10",
+        toggleRow(tr("Запуск по предмету"), tr("Правый клик с предметом «Ноутбук» или Laptop."),
+                () -> settings.autoStartFromNotebook() ? tr("Автозапуск") : tr("Открыть F10"),
                 () -> settings.setAutoStartFromNotebook(!settings.autoStartFromNotebook()));
-        toggleRow("При закрытии ноутбука", () -> switch (settings.closeAction()) {
-            case NOTHING -> "Linux продолжит работать в фоне.";
-            case SLEEP -> "ВМ остановится и сохранит сеанс в памяти.";
-            case SHUTDOWN -> "Linux получит запрос штатного выключения.";
+        toggleRow(tr("При закрытии ноутбука"), () -> switch (settings.closeAction()) {
+            case NOTHING -> tr("Linux продолжит работать в фоне.");
+            case SLEEP -> tr("ВМ остановится и сохранит сеанс в памяти.");
+            case SHUTDOWN -> tr("Linux получит запрос штатного выключения.");
         }, () -> switch (settings.closeAction()) {
-            case NOTHING -> "Оставить";
-            case SLEEP -> "Пауза";
-            case SHUTDOWN -> "Выключить";
+            case NOTHING -> tr("Оставить");
+            case SLEEP -> tr("Пауза");
+            case SHUTDOWN -> tr("Выключить");
         }, () -> settings.setCloseAction(switch (settings.closeAction()) {
             case NOTHING -> FoxBookSettings.CloseAction.SLEEP;
             case SLEEP -> FoxBookSettings.CloseAction.SHUTDOWN;
             case SHUTDOWN -> FoxBookSettings.CloseAction.NOTHING;
         }));
-        stepRow("Рамка экрана", "Толщина чёрной рамки в координатах интерфейса.",
+        stepRow(tr("Рамка экрана"), tr("Толщина чёрной рамки в координатах интерфейса."),
                 () -> settings.frameThickness() + " px", settings::frameThickness, settings::setFrameThickness, 1, 1, 8);
-        stepRow("Ожидание выключения", "По истечении времени QEMU продолжит завершение.",
-                () -> settings.shutdownWaitSeconds() + " с", settings::shutdownWaitSeconds,
+        stepRow(tr("Ожидание выключения"), tr("По истечении времени QEMU продолжит завершение."),
+                () -> settings.shutdownWaitSeconds() + tr(" с"), settings::shutdownWaitSeconds,
                 settings::setShutdownWaitSeconds, 15, 15, 180);
-        row(38, () -> "Управление", () -> "Ctrl+Alt+G: отпустить ввод  ·  Ctrl+Alt+Q: закрыть ноутбук");
-        single("Перейти в терминал", false, () -> changeMode(FoxBookSettings.UiMode.TERMINAL), () -> true);
+        row(38, () -> tr("Управление"), () -> tr("Ctrl+Alt+G: отпустить ввод  ·  Ctrl+Alt+Q: закрыть ноутбук"));
+        single(tr("Перейти в терминал"), false, () -> changeMode(FoxBookSettings.UiMode.TERMINAL), () -> true);
     }
 
     private void help() {
-        row(42, () -> "Когда Linux открыт", () -> "Клик по экрану передаёт ввод в гостя. F10 и Esc доступны после Ctrl+Alt+G.");
+        row(42, () -> tr("Когда Linux открыт"), () -> tr("Клик по экрану передаёт ввод в гостя. F10 и Esc доступны после Ctrl+Alt+G."));
         HostPlatform host = HostPlatform.current();
-        row(54, () -> "Запуск и ускорение", () -> (software ? "Сейчас работает TCG. " : "") + host.accelerationHint());
+        row(54, () -> tr("Запуск и ускорение"), () -> (software ? tr("Сейчас работает TCG. ") : "") + host.accelerationHint());
         if (host == HostPlatform.LINUX) {
-            row(46, () -> "Пакеты Linux", () -> "Если чего-то не хватает, скопируй команду для своего дистрибутива.");
+            row(46, () -> tr("Пакеты Linux"), () -> tr("Если чего-то не хватает, скопируй команду для своего дистрибутива."));
             for (LinuxPackages packages : LINUX_PACKAGES) {
-                single("Копировать · " + packages.distribution(), false, () -> {
+                single(tr("Копировать · ") + packages.distribution(), false, () -> {
                     Minecraft.getInstance().keyboardHandler.setClipboard(packages.command());
-                    notice("Команда скопирована.", false);
+                    notice(tr("Команда скопирована."), false);
                 }, () -> true);
             }
         }
-        pairRow("Диагностика", "Журнал QEMU", () -> openPath(log("qemu.log"), false), () -> true,
-                "Журнал SPICE", () -> openPath(log("spice-viewer.log"), false), () -> true);
-        pairRow("Данные FoxBook", "Папка данных", () -> openPath(controller.dataDirectory(), true), () -> true,
-                "Резервные копии", () -> openPath(log("backups"), true), () -> true);
-        single("Скопировать сведения о ВМ", false, this::copyInfo, () -> true);
-        single("Перейти в терминал", false, () -> changeMode(FoxBookSettings.UiMode.TERMINAL), () -> true);
+        pairRow(tr("Диагностика"), tr("Журнал QEMU"), () -> openPath(log("qemu.log"), false), () -> true,
+                tr("Журнал SPICE"), () -> openPath(log("spice-viewer.log"), false), () -> true);
+        pairRow(tr("Данные FoxBook"), tr("Папка данных"), () -> openPath(controller.dataDirectory(), true), () -> true,
+                tr("Резервные копии"), () -> openPath(log("backups"), true), () -> true);
+        single(tr("Скопировать сведения о ВМ"), false, this::copyInfo, () -> true);
+        single(tr("Перейти в терминал"), false, () -> changeMode(FoxBookSettings.UiMode.TERMINAL), () -> true);
     }
 
     private void downloadRow() {
-        int y = row(41, () -> "Готовый Linux", () -> downloading() ? download.stage()
+        int y = row(41, () -> tr("Готовый Linux"), () -> downloading() ? download.stage()
                 : disks.stream().anyMatch(path -> name(path).equalsIgnoreCase(VmDisks.READY_IMAGE))
-                        ? "Готовый образ уже в папке."
-                        : "Скачать и распаковать образ в фоне.", 120);
-        Action button = action(innerLeft + innerWidth - 111, y + 10, 104, "Скачать", true,
+                        ? tr("Готовый образ уже в папке.")
+                        : tr("Скачать и распаковать образ в фоне."), 120);
+        Action button = action(innerLeft + innerWidth - 111, y + 10, 104, tr("Скачать"), true,
                 this::downloadOrCancel, () -> downloading() ? !download.isCancelRequested()
                         : canDownload());
-        refreshers.add(() -> button.label(downloading() ? (download.isCancelRequested() ? "Отмена…" : "Отменить") : "Скачать"));
+        refreshers.add(() -> button.label(downloading() ? (download.isCancelRequested() ? tr("Отмена…") : tr("Отменить")) : tr("Скачать")));
     }
 
     private void pairRow(String title, String first, Runnable firstClick, BooleanSupplier firstActive,
@@ -403,7 +409,7 @@ final class VmSetupScreen extends Screen {
         int y = row(40, () -> title, description, 106);
         Action button = action(innerLeft + innerWidth - 99, y + 10, 92, value.get(), false, () -> {
             toggle.run();
-            save(title + " · сохранено");
+            save(title + tr(" · сохранено"));
         }, () -> operation == null);
         refreshers.add(() -> button.label(value.get()));
     }
@@ -422,7 +428,7 @@ final class VmSetupScreen extends Screen {
 
     private void step(String title, IntSupplier current, IntConsumer update, int delta) {
         update.accept(current.getAsInt() + delta);
-        save(title + " · сохранено");
+        save(title + tr(" · сохранено"));
     }
 
     private int row(int height, Supplier<String> title, Supplier<String> description) {
@@ -522,7 +528,7 @@ final class VmSetupScreen extends Screen {
         }).whenComplete((files, failure) -> Minecraft.getInstance().execute(() -> {
             scanning = false;
             if (!requested.equals(folder) || operation != null) return;
-            scanError = failure == null ? "" : "Папка недоступна · " + message(failure);
+            scanError = failure == null ? "" : tr("Папка недоступна · ") + message(failure);
             List<Path> found = failure == null ? files : List.of();
             if (!disks.equals(found)) {
                 disks = found;
@@ -542,7 +548,7 @@ final class VmSetupScreen extends Screen {
             controller.setDefaultDisk(disk);
             selected = controller.resolveDisk(disks);
             if (page == Page.DISKS) rebuild();
-            notice(disk == null ? "Диск выбирается автоматически." : "Диск по умолчанию: " + name(disk), false);
+            notice(disk == null ? tr("Диск выбирается автоматически.") : tr("Диск по умолчанию: ") + name(disk), false);
         } catch (IOException failure) { notice(message(failure), true); }
     }
 
@@ -554,15 +560,8 @@ final class VmSetupScreen extends Screen {
         try {
             switch (command) {
                 case "help" -> {
-                    if (argument.isEmpty()) terminal.print("""
-                            Обзор: fastfetch  status  settings  clear
-                            Диски: ls  rescan  mount  umount  mkdisk  backup
-                            Установка: folder  iso  download  cancel
-                            ВМ: boot  resume  pause  shutdown
-                            Настройки: set  profile  deps  logs  gui  exit
-                            help <команда> — подробности. Tab — дополнение.
-                            """.stripTrailing(), TEXT);
-                    else terminal.print(COMMANDS.getOrDefault(argument.toLowerCase(Locale.ROOT), "Команда не найдена."), TEXT);
+                    if (argument.isEmpty()) terminal.print(String.join("\n", tr("Обзор: fastfetch  status  settings  clear"), tr("Диски: ls  rescan  mount  umount  mkdisk  backup"), tr("Установка: folder  iso  download  cancel"), tr("ВМ: boot  resume  pause  shutdown  poweroff"), tr("Настройки: set  profile  deps  logs  gui  exit"), tr("help <команда> — подробности. Tab — дополнение.")), TEXT);
+                    else terminal.print(COMMANDS.getOrDefault(argument.toLowerCase(Locale.ROOT), tr("Команда не найдена.")), TEXT);
                 }
                 case "fastfetch" -> fastfetch();
                 case "deps" -> LINUX_PACKAGES.forEach(packages -> {
@@ -570,44 +569,45 @@ final class VmSetupScreen extends Screen {
                     terminal.print(packages.command(), TEXT);
                 });
                 case "clear" -> terminal.clear();
-                case "status" -> terminal.print("Linux: " + powerLabel() + ". Диск: " + name(selected)
-                        + (running ? ". Сейчас подключён: " + name(runningDisk) : "") + ".", TEXT);
+                case "status" -> terminal.print("Linux: " + powerLabel() + tr(". Диск: ") + name(selected)
+                        + (running ? tr(". Сейчас подключён: ") + name(runningDisk) : "") + ".", TEXT);
                 case "ls" -> listInTerminal(argument);
                 case "rescan" -> {
-                    require(!scanning && operation == null, "Обновление недоступно во время текущей операции.");
+                    require(!scanning && operation == null, tr("Обновление недоступно во время текущей операции."));
                     scanDisks();
-                    terminal.print("Обновляю список. Команда ls покажет результат.", MUTED);
+                    terminal.print(tr("Обновляю список. Команда ls покажет результат."), MUTED);
                 }
                 case "mount" -> mountInTerminal(argument);
                 case "umount" -> {
-                    require(!locked(), "Дождись завершения текущей операции.");
+                    require(!locked(), tr("Дождись завершения текущей операции."));
                     controller.unmountDefaultDisk();
                     selected = null;
-                    notice("Загрузочный диск отключён. mount auto вернёт автовыбор.", false);
+                    notice(tr("Загрузочный диск отключён. mount auto вернёт автовыбор."), false);
                 }
                 case "boot", "resume" -> {
-                    require(!locked(), "Дождись завершения текущей операции.");
+                    require(!locked(), tr("Дождись завершения текущей операции."));
                     require(argument.isEmpty() || command.equals("boot") && argument.equals("iso"), COMMANDS.get(command));
-                    if (argument.equals("iso")) require(!running, "Сначала выключи Linux.");
+                    if (argument.equals("iso")) require(!running, tr("Сначала выключи Linux."));
                     boot(argument.equals("iso"));
                 }
                 case "pause" -> {
-                    require(!locked() && running && !paused, "Для паузы нужна работающая ВМ.");
-                    run("Ставлю Linux на паузу…", controller::pauseVm, "Linux на паузе.", false);
+                    require(!locked() && running && !paused, tr("Для паузы нужна работающая ВМ."));
+                    run(tr("Ставлю Linux на паузу…"), controller::pauseVm, tr("Linux на паузе."), false);
                 }
                 case "shutdown" -> {
-                    require(!locked() && running, "Сейчас нет доступной работающей ВМ.");
+                    require(!locked() && running, tr("Сейчас нет доступной работающей ВМ."));
                     askToStop();
                 }
+                case "poweroff" -> askEmergencyStop();
                 case "iso" -> {
-                    if (argument.isEmpty()) terminal.print(isoText.isBlank() ? "ISO не выбран." : isoText, TEXT);
+                    if (argument.isEmpty()) terminal.print(isoText.isBlank() ? tr("ISO не выбран.") : isoText, TEXT);
                     else {
-                        require(canChangeStorage(), "Сначала выключи Linux и дождись других операций.");
+                        require(canChangeStorage(), tr("Сначала выключи Linux и дождись других операций."));
                         if (argument.equals("browse")) choose(false);
                         else if (argument.equals("clear")) updateIso(null);
                         else {
                             Path iso = parseIso(argument);
-                            require(iso != null, "ISO не найден.");
+                            require(iso != null, tr("ISO не найден."));
                             updateIso(iso);
                         }
                     }
@@ -616,7 +616,7 @@ final class VmSetupScreen extends Screen {
                     if (argument.isEmpty()) terminal.print(folder.toString(), TEXT);
                     else if (argument.equals("open")) openPath(folder, true);
                     else {
-                        require(canChangeStorage(), "Сначала выключи Linux и дождись других операций.");
+                        require(canChangeStorage(), tr("Сначала выключи Linux и дождись других операций."));
                         if (argument.equals("browse")) choose(true);
                         else {
                             folderText = argument;
@@ -625,20 +625,20 @@ final class VmSetupScreen extends Screen {
                     }
                 }
                 case "mkdisk" -> {
-                    require(canChangeStorage(), "Сначала выключи Linux и дождись других операций.");
+                    require(canChangeStorage(), tr("Сначала выключи Linux и дождись других операций."));
                     int capacity = argument.isEmpty() ? settings.diskGiB() : integer(argument, 8, 256);
-                    run("Создаю диск…", () -> controller.createDisk(capacity), "Новый диск создан и выбран.", false);
+                    run(tr("Создаю диск…"), () -> controller.createDisk(capacity), tr("Новый диск создан и выбран."), false);
                 }
                 case "download" -> {
-                    require(canDownload(), "Скачивание уже идёт, образ существует или папка занята.");
+                    require(canDownload(), tr("Скачивание уже идёт, образ существует или папка занята."));
                     downloadOrCancel();
                 }
                 case "cancel" -> {
-                    require(downloading(), "Активной загрузки нет.");
+                    require(downloading(), tr("Активной загрузки нет."));
                     downloadOrCancel();
                 }
                 case "backup" -> {
-                    require(canChangeStorage() && selectedAvailable(), "Для копии нужно выбрать диск и выключить Linux.");
+                    require(canChangeStorage() && selectedAvailable(), tr("Для копии нужно выбрать диск и выключить Linux."));
                     backUpSelected();
                 }
                 case "settings" -> showTerminalSettings();
@@ -655,7 +655,7 @@ final class VmSetupScreen extends Screen {
                 }
                 case "gui" -> changeMode(FoxBookSettings.UiMode.GUI);
                 case "exit" -> onClose();
-                default -> notice("Неизвестная команда «" + parts[0] + "». Введи help.", true);
+                default -> notice(tr("Неизвестная команда «") + parts[0] + tr("». Введи help."), true);
             }
         } catch (IOException | IllegalArgumentException failure) {
             notice(message(failure), true);
@@ -663,7 +663,7 @@ final class VmSetupScreen extends Screen {
     }
 
     private void mountInTerminal(String argument) throws IOException {
-        require(!locked(), "Дождись завершения текущей операции.");
+        require(!locked(), tr("Дождись завершения текущей операции."));
         require(!argument.isEmpty(), COMMANDS.get("mount"));
         if (argument.equals("auto")) {
             chooseDefault(null);
@@ -678,18 +678,18 @@ final class VmSetupScreen extends Screen {
             return;
         }
         Path disk = images.stream().filter(file -> name(file).equalsIgnoreCase(name)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Диск не найден. Команда ls покажет доступные образы."));
+                .orElseThrow(() -> new IllegalArgumentException(tr("Диск не найден. Команда ls покажет доступные образы.")));
         chooseDefault(disk);
     }
 
     private void listInTerminal(String argument) {
         if (argument.equals("logs")) {
-            terminal.print("qemu.log  ·  spice-viewer.log  ·  backups/\nlogs <имя> — открыть", TEXT);
+            terminal.print(tr("qemu.log  ·  spice-viewer.log  ·  backups/\nlogs <имя> — открыть"), TEXT);
             return;
         }
         require(argument.isEmpty() || argument.equals("disks"), COMMANDS.get("ls"));
         terminal.print(folder.toString(), MUTED);
-        if (disks.isEmpty()) terminal.print("Нет образов .qcow2.", TEXT);
+        if (disks.isEmpty()) terminal.print(tr("Нет образов .qcow2."), TEXT);
         for (int i = 0; i < disks.size(); i++) {
             Path disk = disks.get(i);
             boolean isDefault = disk.equals(selected);
@@ -698,13 +698,13 @@ final class VmSetupScreen extends Screen {
     }
 
     private void showTerminalSettings() {
-        terminal.print("ram " + settings.memoryMiB() + " МиБ · cpu " + settings.vcpus() + " · fps "
-                + settings.displayFps() + "\ndisk-size " + settings.diskGiB() + " ГиБ · frame " + settings.frameThickness()
-                + " · timeout " + settings.shutdownWaitSeconds() + " с\nscaling "
+        terminal.print("ram " + settings.memoryMiB() + tr(" МиБ · cpu ") + settings.vcpus() + " · fps "
+                + settings.displayFps() + "\ndisk-size " + settings.diskGiB() + tr(" ГиБ · frame ") + settings.frameThickness()
+                + " · timeout " + settings.shutdownWaitSeconds() + tr(" с\nscaling ")
                 + (settings.smoothDisplay() ? "smooth" : "sharp") + " · autostart "
                 + (settings.autoStartFromNotebook() ? "on" : "off") + " · close "
                 + closeOption() + " · accel " + (settings.forceSoftwareEmulation() ? "tcg" : "auto")
-                + "\nhelp set — параметры. ОЗУ, CPU и ускорение применяются при следующем запуске.", TEXT);
+                + tr("\nhelp set — параметры. ОЗУ, CPU и ускорение применяются при следующем запуске."), TEXT);
     }
 
     private String closeOption() {
@@ -716,7 +716,7 @@ final class VmSetupScreen extends Screen {
     }
 
     private void setFromTerminal(String argument) {
-        require(operation == null, "Дождись завершения текущей операции.");
+        require(operation == null, tr("Дождись завершения текущей операции."));
         String[] parts = argument.split("\\s+", 2);
         require(parts.length == 2, COMMANDS.get("set"));
         String key = parts[0].toLowerCase(Locale.ROOT), value = parts[1].toLowerCase(Locale.ROOT);
@@ -724,7 +724,7 @@ final class VmSetupScreen extends Screen {
             case "ram" -> settings.setMemoryMiB(integer(value, 1024, 8192));
             case "cpu" -> settings.setVcpus(integer(value, 1, 6));
             case "accel" -> {
-                require(value.equals("auto") || value.equals("tcg"), "accel: auto или tcg");
+                require(value.equals("auto") || value.equals("tcg"), tr("accel: auto или tcg"));
                 settings.setForceSoftwareEmulation(value.equals("tcg"));
             }
             case "fps" -> settings.setDisplayFps(integer(value, 15, 60));
@@ -732,26 +732,26 @@ final class VmSetupScreen extends Screen {
             case "frame" -> settings.setFrameThickness(integer(value, 1, 8));
             case "timeout" -> settings.setShutdownWaitSeconds(integer(value, 15, 180));
             case "scaling" -> {
-                require(value.equals("smooth") || value.equals("sharp"), "scaling: smooth или sharp");
+                require(value.equals("smooth") || value.equals("sharp"), tr("scaling: smooth или sharp"));
                 settings.setSmoothDisplay(value.equals("smooth"));
             }
             case "autostart" -> {
-                require(value.equals("on") || value.equals("off"), "autostart: on или off");
+                require(value.equals("on") || value.equals("off"), tr("autostart: on или off"));
                 settings.setAutoStartFromNotebook(value.equals("on"));
             }
             case "close" -> settings.setCloseAction(switch (value) {
                 case "keep" -> FoxBookSettings.CloseAction.NOTHING;
                 case "sleep" -> FoxBookSettings.CloseAction.SLEEP;
                 case "shutdown" -> FoxBookSettings.CloseAction.SHUTDOWN;
-                default -> throw new IllegalArgumentException("close: keep, sleep или shutdown");
+                default -> throw new IllegalArgumentException(tr("close: keep, sleep или shutdown"));
             });
             default -> throw new IllegalArgumentException(COMMANDS.get("set"));
         }
-        save(key + " = " + value + " · сохранено");
+        save(key + " = " + value + tr(" · сохранено"));
     }
 
     private void applyTerminalProfile(String argument) {
-        require(operation == null, "Дождись завершения текущей операции.");
+        require(operation == null, tr("Дождись завершения текущей операции."));
         var profile = Arrays.stream(FoxBookSettings.PerformanceProfile.values())
                 .filter(value -> value.name().equalsIgnoreCase(argument)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(COMMANDS.get("profile")));
@@ -768,16 +768,16 @@ final class VmSetupScreen extends Screen {
             int number = Integer.parseInt(value);
             if (number >= min && number <= max) return number;
         } catch (NumberFormatException ignored) { }
-        throw new IllegalArgumentException(max < min ? "Нет доступных дисков." : "Допустимый диапазон: " + min + "–" + max);
+        throw new IllegalArgumentException(max < min ? tr("Нет доступных дисков.") : tr("Допустимый диапазон: ") + min + "–" + max);
     }
 
     private void fastfetch() {
         terminal.fetch(List.of("fox@book", "FoxBook VM · Minecraft 26.3", "Linux: " + powerLabel(),
-                "ОЗУ: " + settings.memoryMiB() + " МиБ · vCPU: " + settings.vcpus(),
-                "Диск: " + (selectedAvailable() ? name(selected) : "—"), "help · Tab · gui"));
+                tr("ОЗУ: ") + settings.memoryMiB() + tr(" МиБ · vCPU: ") + settings.vcpus(),
+                tr("Диск: ") + (selectedAvailable() ? name(selected) : "—"), "help · Tab · gui"));
     }
 
-    private String powerLabel() { return paused ? "на паузе" : running ? "работает" : "выключен"; }
+    private String powerLabel() { return paused ? tr("на паузе") : running ? tr("работает") : tr("выключен"); }
 
     private List<String> completeCommand(String line) {
         String value = line.stripLeading();
@@ -830,25 +830,44 @@ final class VmSetupScreen extends Screen {
 
     private void boot(boolean installer) {
         if (!installer) {
-            run("Запускаю Linux…", controller::startOrResumeFromNotebook, "Linux запущен.", true);
+            run(tr("Запускаю Linux…"), controller::startOrResumeFromNotebook, tr("Linux запущен."), true);
             return;
         }
         Path iso = parseIso(isoText);
-        if (iso == null) { notice("Выбери доступный файл ISO для Linux.", true); return; }
+        if (iso == null) { notice(tr("Выбери доступный файл ISO для Linux."), true); return; }
         Runnable start = () -> {
             int size = settings.diskGiB(), memory = settings.memoryMiB(), cpus = settings.vcpus();
-            run("Запускаю установщик…", () -> controller.startInstall(iso, size, memory, cpus),
-                    "Установщик Linux запущен.", true);
+            run(tr("Запускаю установщик…"), () -> controller.startInstall(iso, size, memory, cpus),
+                    tr("Установщик Linux запущен."), true);
         };
         if (selectedAvailable()) {
-            dialog("Загрузка установщика", "ВМ получит доступ к диску " + name(selected)
-                    + ". Программа установки сможет изменить его данные.", "Загрузить ISO", start, null, null);
+            dialog(tr("Загрузка установщика"), tr("ВМ получит доступ к диску ") + name(selected)
+                    + tr(". Программа установки сможет изменить его данные."), tr("Загрузить ISO"), start, null, null);
         } else start.run();
     }
 
     private void askToStop() {
-        dialog("Выключить Linux?", "Linux получит запрос на штатное завершение работы. Сохрани открытые документы.",
-                "Выключить", () -> run("Жду выключения Linux…", controller::stopVm, "Linux выключен.", false), null, null);
+        dialog(tr("Выключить Linux?"), tr("Linux получит запрос на штатное завершение работы. Сохрани открытые документы."),
+                tr("Выключить"), () -> run(tr("Жду выключения Linux…"), controller::stopVm, tr("Linux выключен."), false), null, null);
+    }
+
+    private void askEmergencyStop() {
+        if (!controller.isVmRunning() || emergencyStopping) return;
+        dialog(tr("Выключить ВМ принудительно?", "Force power off?"),
+                tr("QEMU завершится немедленно. Несохранённые данные могут быть потеряны, а виртуальный диск повреждён.",
+                        "QEMU will stop immediately. Unsaved guest data may be lost and the virtual disk may be damaged."),
+                tr("Принудительно выключить", "Force power off"), () -> {
+                    if (emergencyStopping || !controller.isVmRunning()) return;
+                    emergencyStopping = true;
+                    CompletableFuture.runAsync(() -> {
+                        try { controller.emergencyStopVm(); }
+                        catch (VmBackend.VmException error) { throw new CompletionException(error); }
+                    }).whenComplete((ignored, failure) -> Minecraft.getInstance().execute(() -> {
+                        emergencyStopping = false;
+                        updateVm();
+                        notice(failure == null ? tr("QEMU остановлен.", "QEMU stopped.") : message(failure), failure != null);
+                    }));
+                }, null, null);
     }
 
     private void dialog(String title, String body, String label, Runnable click, String other, Runnable otherClick) {
@@ -864,43 +883,43 @@ final class VmSetupScreen extends Screen {
             FoxBookFileDialogs.choose(initial, chooseFolder, result -> {
                 pickerOpen = false;
                 if (Minecraft.getInstance().gui.screen() != this) return;
-                if (result.error() != null) notice("Не удалось открыть обзор: " + result.error(), true);
+                if (result.error() != null) notice(tr("Не удалось открыть обзор: ") + result.error(), true);
                 else if (result.path() != null && !chooseFolder) updateIso(result.path());
                 else if (result.path() != null && !result.path().equals(folder)) confirmFolder(result.path());
             });
         } catch (RuntimeException | LinkageError error) {
             pickerOpen = false;
-            notice("Не удалось открыть обзор: " + message(error), true);
+            notice(tr("Не удалось открыть обзор: ") + message(error), true);
         }
     }
 
     private void folderFromField() {
         try {
             Path path = Path.of(cleanPath(folderText)).toAbsolutePath().normalize();
-            if (!Files.isDirectory(path)) notice("Папка не найдена.", true);
+            if (!Files.isDirectory(path)) notice(tr("Папка не найдена."), true);
             else if (!path.equals(folder)) confirmFolder(path);
-        } catch (IllegalArgumentException error) { notice("Проверь путь к папке.", true); }
+        } catch (IllegalArgumentException error) { notice(tr("Проверь путь к папке."), true); }
     }
 
     private void confirmFolder(Path target) {
-        dialog("Смена папки дисков", "Выбранная папка: " + target + ". Диски в прежней папке сохранятся.",
-                "Сменить папку", () -> changeFolder(target, false),
-                "Скопировать диски", () -> changeFolder(target, true));
+        dialog(tr("Смена папки дисков"), tr("Выбранная папка: ") + target + tr(". Диски в прежней папке сохранятся."),
+                tr("Сменить папку"), () -> changeFolder(target, false),
+                tr("Скопировать диски"), () -> changeFolder(target, true));
     }
 
     private void changeFolder(Path target, boolean copy) {
         Path previous = folder;
-        run(copy ? "Копирую диски…" : "Меняю папку…", () -> {
-            if (controller.isVmRunning()) throw new IOException("Сначала выключи Linux.");
+        run(copy ? tr("Копирую диски…") : tr("Меняю папку…"), () -> {
+            if (controller.isVmRunning()) throw new IOException(tr("Сначала выключи Linux."));
             if (copy && (!Files.isDirectory(previous) || !Files.isSameFile(previous, target))) {
                 List<Path> existing = VmDisks.scan(previous);
                 for (Path disk : existing) {
-                    if (Files.exists(target.resolve(disk.getFileName()))) throw new IOException("В папке уже есть " + name(disk));
+                    if (Files.exists(target.resolve(disk.getFileName()))) throw new IOException(tr("В папке уже есть ") + name(disk));
                 }
                 for (Path disk : existing) copyDisk(disk, target.resolve(disk.getFileName()));
             }
             controller.setDiskDirectory(target);
-        }, copy ? "Диски скопированы. Оригиналы сохранены." : "Папка дисков обновлена.", false);
+        }, copy ? tr("Диски скопированы. Оригиналы сохранены.") : tr("Папка дисков обновлена."), false);
     }
 
     private void backUpSelected() {
@@ -908,16 +927,16 @@ final class VmSetupScreen extends Screen {
         if (disk == null) return;
         String stem = name(disk).substring(0, name(disk).length() - ".qcow2".length());
         Path destination = log("backups").resolve(stem + "-" + LocalDateTime.now().format(BACKUP_TIME) + ".qcow2");
-        run("Копирую диск в «Резервные копии»…", () -> {
-            if (controller.isVmRunning()) throw new IOException("Сначала выключи Linux.");
+        run(tr("Копирую диск в «Резервные копии»…"), () -> {
+            if (controller.isVmRunning()) throw new IOException(tr("Сначала выключи Linux."));
             copyDisk(disk, destination);
-        }, "Резервная копия готова. См. вкладку «Помощь».", false);
+        }, tr("Резервная копия готова. См. вкладку «Помощь»."), false);
     }
 
     private static void copyDisk(Path source, Path target) throws IOException {
         Files.createDirectories(target.getParent());
         if (Files.size(source) > Files.getFileStore(target.getParent()).getUsableSpace())
-            throw new IOException("Недостаточно места для копии " + name(source));
+            throw new IOException(tr("Недостаточно места для копии ") + name(source));
         Path temporary = Files.createTempFile(target.getParent(), "foxbook-backup-", ".part");
         try {
             Files.copy(source, temporary, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -969,7 +988,7 @@ final class VmSetupScreen extends Screen {
         EventQueue.invokeLater(() -> {
             try {
                 if (directory) Files.createDirectories(path);
-                if (!Files.exists(path)) throw new IOException("Файл появится после запуска ВМ.");
+                if (!Files.exists(path)) throw new IOException(tr("Файл появится после запуска ВМ."));
                 if (HostPlatform.current() == HostPlatform.LINUX) {
                     new ProcessBuilder("xdg-open", path.toAbsolutePath().toString())
                             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -989,7 +1008,7 @@ final class VmSetupScreen extends Screen {
                 + "\nAcceleration: " + controller.acceleratorLabel()
                 + "\nRAM: " + settings.memoryMiB() + " MiB, vCPU: " + settings.vcpus()
                 + ", display: " + settings.displayFps() + " FPS\nQCOW2 images: " + disks.size());
-        notice("Сведения скопированы.", false);
+        notice(tr("Сведения скопированы."), false);
     }
 
     @Override public void onFilesDrop(List<Path> paths) {
@@ -1003,7 +1022,7 @@ final class VmSetupScreen extends Screen {
     private void updateIso(Path path) {
         isoText = path == null ? "" : path.toString();
         settings.setSelectedIso(isoText);
-        save(path == null ? "Выбор ISO сброшен." : "Выбран ISO: " + name(path));
+        save(path == null ? tr("Выбор ISO сброшен.") : tr("Выбран ISO: ") + name(path));
         rebuild();
     }
 
@@ -1025,7 +1044,7 @@ final class VmSetupScreen extends Screen {
     private boolean canDownload() {
         return canChangeStorage() && disks.stream().noneMatch(path -> name(path).equalsIgnoreCase(VmDisks.READY_IMAGE));
     }
-    private boolean locked() { return operation != null || pickerOpen || downloading(); }
+    private boolean locked() { return operation != null || pickerOpen || downloading() || emergencyStopping; }
     private boolean canChangeStorage() { return !locked() && !running; }
     private static boolean downloading() { return download != null && !download.done(); }
     private Path log(String filename) { return controller.dataDirectory().resolve(filename); }
@@ -1036,7 +1055,7 @@ final class VmSetupScreen extends Screen {
 
     private void save(String notice) {
         try { settings.save(); notice(notice, false); }
-        catch (IOException failure) { notice("Не удалось сохранить: " + message(failure), true); }
+        catch (IOException failure) { notice(tr("Не удалось сохранить: ") + message(failure), true); }
         refreshers.forEach(Runnable::run);
     }
 
@@ -1059,7 +1078,7 @@ final class VmSetupScreen extends Screen {
         graphics.fillGradient(left + 3, top + 1, left + panelWidth - 3, top + 35, 0xff462a30, PANEL);
         fox(graphics, left + 11, top + 7, 2);
         graphics.text(font, "FoxBook VM", left + 44, top + 9, TEXT);
-        String state = paused ? "На паузе" : running ? "Linux работает" : "Linux выключен";
+        String state = paused ? tr("На паузе") : running ? tr("Linux работает") : tr("Linux выключен");
         graphics.fill(left + 45, top + 24, left + 49, top + 28, running && !paused ? GREEN : ACCENT);
         graphics.text(font, state, left + 53, top + 22, MUTED);
         graphics.fill(left + 10, top + 63, left + panelWidth - 10, top + 64, BORDER);
@@ -1098,7 +1117,7 @@ final class VmSetupScreen extends Screen {
         graphics.fill(left + 10, y, left + panelWidth - 10, y + 1, BORDER);
         String label = operation != null ? operation : downloading() ? download.stage() : status;
         if (label.isBlank()) label = download != null && download.done() ? download.stage()
-                : "Esc — назад  ·  Колесо / PgUp / PgDn — прокрутка";
+                : tr("Esc — назад  ·  Колесо / PgUp / PgDn — прокрутка");
         String transfer = "";
         double progress = 0;
         if (downloading() && download.total() > 0) {
@@ -1155,7 +1174,7 @@ final class VmSetupScreen extends Screen {
             int control = (w - 20 - (count - 1) * GAP) / count;
             item(x + 10, control, label, true, click);
             if (other != null) item(x + 10 + control + GAP, control, other, false, second);
-            item(x + 10 + (count - 1) * (control + GAP), control, "Отмена", false, null);
+            item(x + 10 + (count - 1) * (control + GAP), control, tr("Отмена"), false, null);
         }
 
         private void item(int x, int w, String label, boolean primary, Runnable action) {

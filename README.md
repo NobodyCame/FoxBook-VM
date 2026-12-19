@@ -24,6 +24,10 @@ The FoxBook terminal opens with `fastfetch`. Use `help`, `help set`, **Tab** for
 
 ## Controls and settings
 
+The interface defaults to English. Select Russian in Minecraft's language settings before opening FoxBook to use the Russian interface.
+
+Use **F10 → Home → Emergency stop** or `poweroff` in the FoxBook terminal if the guest cannot shut down. Confirming this action terminates QEMU immediately. Unsaved data can be lost and the guest filesystem can need repair.
+
 - **Right-click the named iron ingot:** start or resume Linux and open its display. The item must be in the main hand. Disable automatic startup in F10 preferences to require manual opening.
 - **Shift + right-click the named iron ingot:** open FoxBook settings without starting Linux.
 - **Click the Linux display:** route mouse and keyboard input to the guest. The pointer can still leave the display.
@@ -41,7 +45,7 @@ RAM and CPU settings apply at the next VM start. The initial defaults are 2560 M
 
 ## Display, sound and limitations
 
-The bundled SPICE bridge receives pixels in a background process and sends changed regions to Minecraft through shared memory. The game uploads them to one GPU texture, at 30 updates per second by default with a configurable cap from 15 to 60. A static desktop generates no repeat uploads. FoxBook displays one guest screen up to 3840×2160 and fits it into the available area.
+The bundled SPICE bridge receives pixels in a background process and sends a complete frame through shared memory when the guest display changes. Minecraft uploads it to one GPU texture, at up to 30 updates per second by default with a configurable cap from 15 to 60. A static desktop generates no repeat uploads. FoxBook displays one guest screen up to 3840×2160 and fits it into the available area.
 
 QEMU starts with QXL graphics and a local SPICE connection. Windows tries WHPX and sends guest audio to DirectSound. Linux tries KVM and uses a QEMU backend for an available PulseAudio, PipeWire or ALSA host device. With no available backend, the guest starts without sound. Both hosts fall back to software TCG when hardware acceleration fails.
 

@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.platform.HostPlatform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,7 +77,7 @@ public final class VmController {
     public synchronized void setDefaultDisk(Path disk) throws IOException {
         String fileName = disk == null ? "" : disk.getFileName().toString();
         if (disk != null && (!diskDirectory().equals(disk.getParent()) || !VmDisks.validName(fileName)
-                || !Files.isRegularFile(disk))) throw new IOException("Диск недоступен: " + fileName);
+                || !Files.isRegularFile(disk))) throw new IOException(tr("Диск недоступен: ") + fileName);
         settings().setDefaultDisk(fileName);
         settings().save();
     }
@@ -111,8 +113,8 @@ public final class VmController {
     }
 
     private String softwareWarning() {
-        return settings().forceSoftwareEmulation() ? "В настройках выбран программный режим TCG."
-                : "ВМ работает в медленном программном режиме TCG. " + HostPlatform.current().accelerationHint();
+        return settings().forceSoftwareEmulation() ? tr("В настройках выбран программный режим TCG.")
+                : tr("ВМ работает в медленном программном режиме TCG. ") + HostPlatform.current().accelerationHint();
     }
 
     public boolean isVmRunning() {
@@ -156,7 +158,7 @@ public final class VmController {
     public synchronized void createDisk(int capacityGiB) throws VmBackend.VmException {
         requireConfigured();
         recoverBackend();
-        if (isVmRunning()) throw new VmBackend.VmException("Сначала выключи Linux");
+        if (isVmRunning()) throw new VmBackend.VmException(tr("Сначала выключи Linux"));
         if (capacityGiB < 8 || capacityGiB > 256)
             throw new VmBackend.VmException("Disk capacity must be 8–256 GiB");
         BundledQemu bundle = BundledQemu.install(dataDirectory);
@@ -253,7 +255,7 @@ public final class VmController {
             backend = null;
             lifecycleStatus = "VM shut down cleanly";
         } else {
-            lifecycleStatus = "Linux не завершил работу за отведённое время. Открой ноутбук и выключи Linux из меню гостя.";
+            lifecycleStatus = tr("Linux не завершил работу за отведённое время. Открой ноутбук и выключи Linux из меню гостя.");
             throw new VmBackend.VmException(lifecycleStatus);
         }
     }
@@ -270,6 +272,19 @@ public final class VmController {
 
     public synchronized void stopVm() throws VmBackend.VmException {
         shutdownVmGracefully();
+    }
+
+    public void emergencyStopVm() throws VmBackend.VmException {
+        QemuProcessBackend target = backend;
+        if (target == null) return;
+        target.emergencyStop();
+        synchronized (this) {
+            if (backend == target) {
+                closeDisplayViewer();
+                backend = null;
+                lifecycleStatus = "QEMU was stopped by the player.";
+            }
+        }
     }
 
     private void saveSettingsForVm() throws VmBackend.VmException {
@@ -293,22 +308,22 @@ public final class VmController {
         QemuProcessBackend recovered = QemuProcessBackend.recover(dataDirectory);
         if (recovered != null) {
             backend = recovered;
-            lifecycleStatus = "Подключён ранее запущенный QEMU";
+            lifecycleStatus = tr("Подключён ранее запущенный QEMU");
         }
     }
 
     private Path checkedDiskPath(boolean allowNew) throws VmBackend.VmException {
         if (settings().diskUnmounted())
-            throw new VmBackend.VmException("Загрузочный диск отключён. Выбери диск через F10 или mount.");
+            throw new VmBackend.VmException(tr("Загрузочный диск отключён. Выбери диск через F10 или mount."));
         try {
             Path directory = diskDirectory();
             String name = settings().defaultDisk();
             Path disk = VmDisks.selected(directory, name, VmDisks.scan(directory));
             if (!Files.isRegularFile(disk) && (!allowNew || !name.isBlank()))
-                throw new VmBackend.VmException("Выбери доступный диск Linux в F10 → Диски.");
+                throw new VmBackend.VmException(tr("Выбери доступный диск Linux в F10 → Диски."));
             return disk;
         } catch (IOException error) {
-            throw new VmBackend.VmException("Не удалось прочитать папку дисков: " + error.getMessage(), error);
+            throw new VmBackend.VmException(tr("Не удалось прочитать папку дисков: ") + error.getMessage(), error);
         }
     }
 

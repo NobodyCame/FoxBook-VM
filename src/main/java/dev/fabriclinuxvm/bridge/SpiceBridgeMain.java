@@ -231,7 +231,7 @@ public final class SpiceBridgeMain {
         if (dirty != null && !frameOutstanding && now >= nextFrame) {
             // Mode switches can replace the primary buffer while the window size is unchanged.
             if (!refreshPrimary()) return;
-            publish(dirty);
+            publish(new Region(0, 0, width, height));
             dirty = null;
             frameOutstanding = true;
             nextFrame = now + frameInterval;

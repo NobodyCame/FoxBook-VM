@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -35,7 +37,7 @@ final class FoxBookFilePicker extends Screen {
     private boolean loading, finished;
 
     FoxBookFilePicker(Screen parent, Path start, boolean chooseFolder, Consumer<FoxBookFileDialogs.Result> callback) {
-        super(Component.literal(chooseFolder ? "Выбрать папку дисков" : "Выбрать установочный ISO"));
+        super(Component.literal(chooseFolder ? tr("Выбрать папку дисков") : tr("Выбрать установочный ISO")));
         this.parent = parent;
         this.folder = start == null ? home : start.toAbsolutePath().normalize();
         this.chooseFolder = chooseFolder;
@@ -67,7 +69,7 @@ final class FoxBookFilePicker extends Screen {
                         .toList();
                 return new Scan(result, null);
             } catch (IOException | RuntimeException failure) {
-                return new Scan(List.of(), "Не удалось прочитать папку.");
+                return new Scan(List.of(), tr("Не удалось прочитать папку."));
             }
         }).thenAccept(result -> Minecraft.getInstance().execute(() -> {
             if (request != scanId || finished) return;
@@ -83,15 +85,15 @@ final class FoxBookFilePicker extends Screen {
         boolean keepFocus = path != null && getFocused() == path;
         clearWidgets();
         setFocused(null);
-        path = new EditBox(font, x + 12, y + 28, w - 80, 20, Component.literal("Путь"));
+        path = new EditBox(font, x + 12, y + 28, w - 80, 20, Component.literal(tr("Путь")));
         path.setMaxLength(4096);
         path.setValue(value);
         addRenderableWidget(path);
         if (keepFocus) setInitialFocus(path);
-        button(x + w - 64, y + 28, 52, "Открыть", false, this::openPath);
-        button(x + 12, y + 52, 48, "Вверх", false, () -> goTo(folder.getParent()))
+        button(x + w - 64, y + 28, 52, tr("Открыть"), false, this::openPath);
+        button(x + 12, y + 52, 48, tr("Вверх"), false, () -> goTo(folder.getParent()))
                 .active = folder.getParent() != null;
-        button(x + 64, y + 52, 53, "Домой", false, () -> goTo(home));
+        button(x + 64, y + 52, 53, tr("Домой"), false, () -> goTo(home));
         button(x + 121, y + 52, 44, "/", false, () -> goTo(folder.getRoot()));
         for (int row = 0; row < visibleRows && offset + row < entries.size(); row++) {
             Entry entry = entries.get(offset + row);
@@ -104,8 +106,8 @@ final class FoxBookFilePicker extends Screen {
         int footer = y + h - 26;
         button(x + 12, footer, 28, "↑", false, () -> scroll(-visibleRows)).active = offset > 0;
         button(x + 44, footer, 28, "↓", false, () -> scroll(visibleRows)).active = offset < maxOffset();
-        button(x + w - 70, footer, 58, "Отмена", false, this::onClose);
-        if (chooseFolder) button(x + w - 179, footer, 105, "Выбрать папку", true, () -> select(folder))
+        button(x + w - 70, footer, 58, tr("Отмена"), false, this::onClose);
+        if (chooseFolder) button(x + w - 179, footer, 105, tr("Выбрать папку"), true, () -> select(folder))
                 .active = !loading && Files.isDirectory(folder);
     }
 
@@ -122,9 +124,9 @@ final class FoxBookFilePicker extends Screen {
                     ? home.resolve(value.substring(2)) : folder.resolve(value).normalize();
             if (Files.isDirectory(entered)) goTo(entered);
             else if (!chooseFolder && isIso(entered)) select(entered);
-            else error = chooseFolder ? "Папка не найдена." : "Укажи существующую папку или ISO.";
+            else error = chooseFolder ? tr("Папка не найдена.") : tr("Укажи существующую папку или ISO.");
         } catch (InvalidPathException invalid) {
-            error = "Проверь путь.";
+            error = tr("Проверь путь.");
         }
     }
 
@@ -135,7 +137,7 @@ final class FoxBookFilePicker extends Screen {
 
     private void select(Path selected) {
         if (chooseFolder ? Files.isDirectory(selected) : isIso(selected)) finish(selected);
-        else error = "Выбранный путь недоступен.";
+        else error = tr("Выбранный путь недоступен.");
     }
 
     private void scroll(int delta) {
@@ -170,7 +172,7 @@ final class FoxBookFilePicker extends Screen {
         graphics.fill(0, 0, width, height, 0xe1111015);
         tile(graphics, x, y, x + w, y + h, PANEL);
         graphics.text(font, getTitle(), x + 12, y + 11, TEXT);
-        String status = error != null ? error : loading ? "Читаю папку…" : entries.isEmpty() ? "Нет подходящих файлов или папок."
+        String status = error != null ? error : loading ? tr("Читаю папку…") : entries.isEmpty() ? tr("Нет подходящих файлов или папок.")
                 : (offset + 1) + "–" + Math.min(offset + visibleRows, entries.size()) + " / " + entries.size();
         graphics.text(font, fit(font, status, w - 24), x + 12, y + h - 40, error != null ? ALERT : MUTED);
         super.extractRenderState(graphics, mouseX, mouseY, delta);

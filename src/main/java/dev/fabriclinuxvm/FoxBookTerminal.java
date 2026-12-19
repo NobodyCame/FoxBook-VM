@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -53,7 +55,7 @@ final class FoxBookTerminal {
         this.bottom = bottom;
         layoutDirty = true;
         int promptWidth = font.width(PROMPT) + 15;
-        input = new EditBox(font, x + promptWidth, bottom - 24, width - promptWidth - 8, 13, Component.literal("Команда"));
+        input = new EditBox(font, x + promptWidth, bottom - 24, width - promptWidth - 8, 13, Component.literal(tr("Команда")));
         input.setBordered(false);
         input.setMaxLength(1024);
         input.setTextColor(TEXT);
@@ -187,7 +189,7 @@ final class FoxBookTerminal {
         if (value.isEmpty()) graphics.text(font, "help", input.getX() + 5, input.getY(), MUTED, false);
         List<String> suggestions = value.equals(completionApplied) && !candidates.isEmpty() ? candidates
                 : value.isBlank() ? List.of() : complete.apply(value);
-        String hint = suggestions.isEmpty() ? "Tab: дополнить  ·  ↑↓: история  ·  Ctrl+L: очистить"
+        String hint = suggestions.isEmpty() ? tr("Tab: дополнить  ·  ↑↓: история  ·  Ctrl+L: очистить")
                 : "Tab: " + String.join("  ", suggestions.subList(0, Math.min(4, suggestions.size())));
         graphics.text(font, fit(font, hint, width - 13), x + 8, bottom - 10, MUTED, false);
     }

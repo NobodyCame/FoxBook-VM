@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.platform;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import java.util.Locale;
 
 public enum HostPlatform {
@@ -21,7 +23,7 @@ public enum HostPlatform {
     public String accelerator() { return accelerator; }
 
     public String accelerationHint() {
-        return this == WINDOWS ? "Включи Windows Hypervisor Platform (WHPX) в компонентах Windows."
-                : "Для KVM включи виртуализацию в UEFI и проверь доступ к /dev/kvm.";
+        return this == WINDOWS ? tr("Включи Windows Hypervisor Platform (WHPX) в компонентах Windows.")
+                : tr("Для KVM включи виртуализацию в UEFI и проверь доступ к /dev/kvm.");
     }
 }

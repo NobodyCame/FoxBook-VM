@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm.vm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.platform.HostPlatform;
 
 import java.io.BufferedReader;
@@ -33,7 +35,7 @@ public final class BundledQemu {
         return switch (HostPlatform.current()) {
             case WINDOWS -> installWindows(vmDirectory);
             case LINUX -> installLinux(vmDirectory);
-            case UNSUPPORTED -> throw new VmBackend.VmException("FoxBook поддерживает Windows и Linux x86-64.");
+            case UNSUPPORTED -> throw new VmBackend.VmException(tr("FoxBook поддерживает Windows и Linux x86-64."));
         };
     }
 
@@ -80,7 +82,7 @@ public final class BundledQemu {
             }
             return runtime;
         } catch (IOException e) {
-            throw new VmBackend.VmException("Не удалось распаковать UEFI: " + e.getMessage(), e);
+            throw new VmBackend.VmException(tr("Не удалось распаковать UEFI: ") + e.getMessage(), e);
         }
     }
 
@@ -92,8 +94,8 @@ public final class BundledQemu {
             Path candidate = directory.resolve(name);
             if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) return candidate;
         }
-        throw new VmBackend.VmException("Не найден " + name
-                + ". Установи QEMU x86-64 с SPICE/QXL и qemu-img. См. инструкцию FoxBook для Linux.");
+        throw new VmBackend.VmException(tr("Не найден ") + name
+                + tr(". Установи QEMU x86-64 с SPICE/QXL и qemu-img. См. инструкцию FoxBook для Linux."));
     }
 
     private void extractManifest(String manifest, Path destination) throws IOException {

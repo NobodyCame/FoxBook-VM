@@ -1,5 +1,7 @@
 package dev.fabriclinuxvm;
 
+import static dev.fabriclinuxvm.FoxBookText.tr;
+
 import dev.fabriclinuxvm.vm.FoxBookSettings.UiMode;
 import dev.fabriclinuxvm.vm.VmController;
 import net.minecraft.client.Minecraft;
@@ -18,7 +20,7 @@ final class FoxBookModeScreen extends Screen {
     private int x, y, w;
 
     FoxBookModeScreen(VmController controller) {
-        super(Component.literal("Выбор интерфейса FoxBook"));
+        super(Component.literal(tr("Выбор интерфейса FoxBook")));
         this.controller = controller;
     }
 
@@ -26,8 +28,8 @@ final class FoxBookModeScreen extends Screen {
         w = Math.min(380, width - 18);
         x = (width - w) / 2;
         y = Math.max(4, (height - 150) / 2);
-        option(44, "Обычная панель · рекомендуется", true, UiMode.GUI);
-        option(92, "Терминал", false, UiMode.TERMINAL);
+        option(44, tr("Обычная панель · рекомендуется"), true, UiMode.GUI);
+        option(92, tr("Терминал"), false, UiMode.TERMINAL);
     }
 
     private void option(int offset, String title, boolean primary, UiMode mode) {
@@ -42,7 +44,7 @@ final class FoxBookModeScreen extends Screen {
             Minecraft.getInstance().setScreenAndShow(new VmSetupScreen(controller));
         } catch (IOException failure) {
             controller.settings().setUiMode(null);
-            error = "Не удалось сохранить выбор: " + failure.getMessage();
+            error = tr("Не удалось сохранить выбор: ") + failure.getMessage();
         }
     }
 
@@ -54,10 +56,10 @@ final class FoxBookModeScreen extends Screen {
         graphics.fillGradient(x + 3, y + 1, x + w - 3, y + 38, 0xff462a30, PANEL);
         fox(graphics, x + 13, y + 8, 2);
         graphics.text(font, "FoxBook VM", x + 49, y + 10, TEXT);
-        graphics.text(font, "Как будешь управлять ноутбуком?", x + 49, y + 22, MUTED);
-        graphics.text(font, fit(font, "Вкладки, кнопки и готовые профили.", w - 26), x + 14, y + 73, MUTED);
-        graphics.text(font, fit(font, "Команды, история и дополнение по Tab.", w - 26), x + 14, y + 121, MUTED);
-        graphics.text(font, fit(font, error == null ? "Режим можно сменить в любое время." : error, w - 26),
+        graphics.text(font, tr("Как будешь управлять ноутбуком?"), x + 49, y + 22, MUTED);
+        graphics.text(font, fit(font, tr("Вкладки, кнопки и готовые профили."), w - 26), x + 14, y + 73, MUTED);
+        graphics.text(font, fit(font, tr("Команды, история и дополнение по Tab."), w - 26), x + 14, y + 121, MUTED);
+        graphics.text(font, fit(font, error == null ? tr("Режим можно сменить в любое время.") : error, w - 26),
                 x + 14, y + 135, error == null ? MUTED : ALERT);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
